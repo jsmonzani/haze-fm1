@@ -1,3 +1,7 @@
+# lofi: an unofficial fork of Demake synth
+Changes:
+- Sequence length in multiples of 4 and 6, this allows for 3/4 timing
+
 # Demake synth
 
 An ambient lofi machine for the M-VAVE FM-1, built on its own recordings: 64 sounds made with pedals and kept as

@@ -2762,10 +2762,13 @@ static void roll_turn(int k, int d)
     if (k == 0) ui.roll_cur[s] = (uint8_t)((ui.roll_cur[s] + dir + st) % st);
     if (k == 1) { int v = ui.roll_view[s] + dir; ui.roll_view[s] = (uint8_t)(v < 14 ? 14 : v > 43 ? 43 : v); }
     if (k == 2) follow_turn(dir);                       /* how it follows the chords: Free, its roll as written */
-    if (k == 3) {                                       /* this synth's length: the three loop against each other; a
-                                                           click a step to 16, a beat to 64, then a bar to 256 */
-        int g = dir > 0 ? (st < 16 ? 1 : st < 64 ? 4 : 16) : (st <= 16 ? 1 : st <= 64 ? 4 : 16);
-        int t = dir > 0 ? (st / g + 1) * g : (st - 1) / g * g;
+    if (k == 3) { // JSM : Len snaps to 4 and 6 multiples
+        int t = st;
+        if (dir > 0) {
+            do { t++; } while (t < SEQ_STEPS && (t % 4 != 0) && (t % 6 != 0));
+        } else {
+            do { t--; } while (t > 1 && (t % 4 != 0) && (t % 6 != 0));
+        }
         t = t < 1 ? 1 : t > SEQ_STEPS ? SEQ_STEPS : t;
         sq[s].steps = (uint16_t)t;
         if (ui.roll_cur[s] >= t) ui.roll_cur[s] = (uint8_t)(t - 1);
