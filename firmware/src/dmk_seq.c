@@ -340,6 +340,46 @@ static int vary_move(int s, int note)
     return note;
 }
 
+//metronome
+static uint8_t metro_trig_accent;
+static uint8_t metro_trig_click;
+
+static int metro_period_steps(void)
+{
+    int s = cur_synth;
+    uint16_t steps = (s >= 0 && s < DMK_SYNTHS) ? sq[s].steps : 0;
+    if (!steps) {
+        int i;
+        for (i = 0; i < DMK_SYNTHS; i++) if (sq[i].steps > steps) steps = sq[i].steps;
+    }
+    if (!steps) return 0;
+    if ((steps % 6u) == 0u) return 6;
+    if ((steps % 4u) == 0u) return 4;
+    return 0;
+}
+
+static void metro_on_step(uint32_t step_idx)
+{
+    int period;
+    metro_trig_accent = 0;
+    metro_trig_click = 0;
+    if (!seq_on || !seq_rec || clock_ext) return;
+    period = metro_period_steps();
+    if (!period) return;
+    if ((step_idx % (uint32_t)period) == 0u) {
+        metro_trig_click = 1;
+        if (step_idx == 0u) metro_trig_accent = 1;
+    }
+}
+
+static void metro_take_triggers(int *click, int *accent)
+{
+    *click = metro_trig_click;
+    *accent = metro_trig_accent;
+    metro_trig_click = 0;
+    metro_trig_accent = 0;
+}
+
 static void seq_step(void)                              /* every synth one step on */
 {
     int s, i, k;
@@ -382,6 +422,7 @@ static void seq_step(void)                              /* every synth one step 
         }
         q->pos = (uint8_t)((q->pos + 1) % q->steps);
     }
+    metro_on_step(seq_ticks);
     seq_ticks++;
 }
 

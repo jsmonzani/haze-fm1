@@ -2544,9 +2544,12 @@ static void overlays(void)
 {
     int b;
     if (ui.note[0] && ui.now - ui.note_ms < 1500u) {
-        int w = 160, h = 30, x = (DMK_W - w) / 2, y = Y_FOOT - h - 10;
-        box(x, y, w, h);
-        text_c(x + w / 2, y + 9, ui.note, &FS, C_INK);
+        int h = 30, x = M, w = DMK_W - 2 * M, y = Y_FOOT - h - 10;
+        ta_cover(x, y, w, h);
+        fill(x, y, w, h, C_PAPER);
+        /* contour 1 px (ou round_line avec un petit rayon, ex. 2-4 px) */
+        round_line(x, y, w, h, 2, 1, C_INK);
+        text_fit(x + PAD, y + 9, w - 2 * PAD, ui.note, &FS, C_INK);
     }
     for (b = 0; b < B_COUNT; b++)
         if (ui.btn_held >> b & 1u && !(ui.btn_used >> b & 1u) && ui.now - ui.btn_down_at[b] > 350u && LAYER_NAME[b][0]) {

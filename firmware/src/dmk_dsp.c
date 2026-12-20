@@ -2057,6 +2057,84 @@ static void chain_job(void)
     if (sp_live) sp_work((spq_i1 - spq_i0 + 2u) / 3u);
 }
 
+static void metro_take_triggers(int *click, int *accent);
+
+#ifndef METRO_LP_SHIFT
+#define METRO_LP_SHIFT 2
+#endif
+
+typedef struct {
+    uint32_t rng;
+    uint32_t total;
+    uint32_t rem;
+    int32_t amp_q15;
+    int32_t lp_q15;
+    uint8_t active;
+} metro_t;
+
+static metro_t metro = { 0x13579BDFu, 0u, 0u, 0, 0, 0 };
+
+static void metro_trigger(int accent)
+{
+    metro.total = accent ? (DMK_SR / 40u) : (DMK_SR / 55u);
+    if (metro.total < 16u) metro.total = 16u;
+    metro.rem = metro.total;
+    metro.amp_q15 = accent ? 16384 : 11000;
+    metro.lp_q15 = 0;
+    metro.active = 1;
+}
+
+static inline int32_t metro_sample_q15(void)
+{
+    uint32_t x;
+    int32_t noise_q15, env_q15, raw_q15;
+
+    if (!metro.active || metro.rem == 0u) {
+        metro.active = 0;
+        metro.lp_q15 = 0;
+        return 0;
+    }
+
+    x = metro.rng;
+    x ^= x << 13;
+    x ^= x >> 17;
+    x ^= x << 5;
+    metro.rng = x;
+
+    noise_q15 = (int32_t)x >> 16; /* -32768 .. 32767 */
+
+    {
+        const uint32_t done = metro.total - metro.rem;
+        const uint32_t att = metro.total >> 3;
+        if (att > 0u && done < att) {
+            uint32_t num = (done + 1u) * 32768u;
+            env_q15 = (int32_t)(num / att);
+            if (env_q15 > 32768) env_q15 = 32768;
+        } else {
+            const uint32_t dec_len = metro.total - (att < metro.total ? att : 0u);
+            env_q15 = dec_len > 0u ? (int32_t)((metro.rem * 32768u) / dec_len) : 0;
+        }
+    }
+
+    metro.rem--;
+    if (metro.rem == 0u)
+        metro.active = 0;
+
+    /* Produit Q15 * Q15 * Q15 -> >> 30 via deux mul16 (équivalent à >> 32 * 4, sans mul15) */
+    {
+        int32_t ne = (noise_q15 * env_q15) >> 15;
+        raw_q15 = mul16(ne, metro.amp_q15 << 1);
+    }
+
+    metro.lp_q15 += (raw_q15 - metro.lp_q15) >> METRO_LP_SHIFT;
+    if (!metro.active) {
+        int32_t out = metro.lp_q15;
+        metro.lp_q15 = 0;
+        return out;
+    }
+
+    return metro.lp_q15;
+}
 static void dsp_render(int16_t *lr, int frames)
 {
     int b, i, s, n, at;
@@ -2191,6 +2269,21 @@ static void dsp_render(int16_t *lr, int frames)
             }
             lr[(at + i) * 2] = (int16_t)curve(T_LIM, ol);
             lr[(at + i) * 2 + 1] = (int16_t)curve(T_LIM, orr);
+        }
+        // metronome
+        {
+            int click = 0, accent = 0;
+            metro_take_triggers(&click, &accent);
+            if (click) metro_trigger(accent);
+            if (metro.active || metro.lp_q15 != 0) {
+                for (i = 0; i < n; i++) {
+                    int32_t m = metro_sample_q15();
+                    int32_t l = (int32_t)lr[(at + i) * 2] + m;
+                    int32_t r = (int32_t)lr[(at + i) * 2 + 1] + m;
+                    lr[(at + i) * 2] = (int16_t)sat16(l);
+                    lr[(at + i) * 2 + 1] = (int16_t)sat16(r);
+                }
+            }
         }
     }
 }

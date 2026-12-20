@@ -335,7 +335,7 @@ static volatile uint32_t audio_lates;           /* halves that were not done whe
 static void app_audio(int32_t *out, uint32_t n);
 static void app_init(void);
 static void app_loop(void);
-
+static int32_t uac_buf[HALF_WORDS] __attribute__((aligned(4)));
 void fm1_alnk0_irq(void)                       /* via isr_alnk0 (hal/fm1_isr.S) */
 {
     uint8_t p;
@@ -351,14 +351,16 @@ void fm1_alnk0_irq(void)                       /* via isr_alnk0 (hal/fm1_isr.S) 
         uac_render_start();
         app_audio(o, HALF_FRAMES);
         for (i = 0; i < HALF_WORDS; i++) {
-            int32_t v = (o[i] * master_q12) >> 12;
+            int32_t s = o[i];
+            int32_t u = s > 32767 ? 32767 : s < -32767 ? -32767 : s;
+            int32_t v = (s * master_q12) >> 12;
+            uac_buf[i] = u;
             o[i] = v > 32767 ? 32767 : v < -32767 ? -32767 : v;
         }
         for (b = 0; b < HALF_FRAMES; b += 32u)
-            uac_tap(o + 2u * b, 32u);           /* the computer records what the speaker plays */
+            uac_tap(uac_buf + 2u * b, 32u);     /* USB au niveau nominal, indépendant du Master */
         for (i = 0; i < HALF_WORDS; i++)
-            o[i] <<= 7;
-        fm1_audio_ack_half();
+            o[i] <<= 7;        fm1_audio_ack_half();
         if (fm1_audio_free_half() != half)
             audio_lates++;
     }

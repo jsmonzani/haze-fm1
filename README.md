@@ -1,6 +1,11 @@
-# lofi: an unofficial fork of Demake synth
+# Haze: an unofficial fork of Demake synth
 Changes:
 - Sequence length in multiples of 4 and 6, this allows for 3/4 timing
+- Metronome when recording
+- New longer samples and script gen_mysamples.py to generate your own bank
+- USB output at full volume
+
+Use at your own risk. It's known that Demake crashes on some units.
 
 # Demake synth
 
