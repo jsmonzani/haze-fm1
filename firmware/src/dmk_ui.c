@@ -1657,9 +1657,13 @@ static void scene_frame(int sc, uint32_t tick)
 static void stage_home(void)
 {
     int lt = THEME_DARK[theme] ? C_INK : C_PAPER;
+    int dt = THEME_DARK[theme] ? C_PAPER : C_INK;
+
     scene_frame(scene_of(ui.synth), ui.now / 140u);
     card(SX, SY, SW, SH, C_LINE, 1);
-    text(SX + PAD + 2, SY + 7, DMK_SAMPLES[VS(ui.synth, PG_SOUND, 0, 0)].name, &FS, lt);   /* the sound, on the dark */
+    for (int i = -2; i <= 2; i++) // shadow
+        text(SX + PAD + 2 + i, SY + 7, DMK_SAMPLES[VS(ui.synth, PG_SOUND, 0, 0)].name, &FM, dt);   
+    text(SX + PAD + 2, SY + 7, DMK_SAMPLES[VS(ui.synth, PG_SOUND, 0, 0)].name, &FM, lt);   /* the sound, on the dark */
 }
 
 static void stage_patterns(void)                        /* HOME held: the song's sixteen scenes, a card each */
