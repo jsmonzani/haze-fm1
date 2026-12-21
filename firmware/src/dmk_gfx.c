@@ -66,11 +66,32 @@ static uint8_t th_c[TH_MAX] POOL;                        /* the last big shape's
 static struct { int x0, y0, w, h, dmax; } thc = {-1, -1, 0, 0, 1};
 static void holo_done(void)
 {
+    int x, y, h;
+
+    if (hx1 < 0 || holo_hold) return;
+
+    h = hy1 - hy0 + 1;
+    for (y = hy0; y <= hy1; y++) {
+        int band = (y - hy0) * 8 / h;
+        if (band > 7) band = 7;
+
+        for (x = hx0; x <= hx1; x++)
+            if (px_get(x, y) == C_HMARK)
+                px_put(x, y, C_HOLO0 + band);
+    }
+
+    hx0 = DMK_W;
+    hy0 = DMK_H;
+    hx1 = hy1 = -1;
+}
+
+/*static void holo_done(void)
+{
     int w = hx1 - hx0 + 1, h = hy1 - hy0 + 1, x, y, i, dmax = 1, pmax, d, big = w * h > 4000, same;
     uint8_t pd[TH_DEEP + 1];
     const uint8_t *dep = th_d;
     if (hx1 < 0 || holo_hold) return;
-    if (w * h > TH_MAX) {                               /* too big a box: the body's tone, flat */
+    if (w * h > TH_MAX) {                               // too big a box: the body's tone, flat 
         for (y = hy0; y <= hy1; y++) for (x = hx0; x <= hx1; x++) if (px_get(x, y) == C_HMARK) px_put(x, y, C_HOLO4);
     } else {
         same = big && thc.x0 == hx0 && thc.y0 == hy0 && thc.w == w && thc.h == h;
@@ -83,7 +104,7 @@ static void holo_done(void)
             }
         }
         if (big) ui_yield();
-        if (same) { dep = th_c; dmax = thc.dmax; goto lit; }   /* the same marks: the same depths */
+        if (same) { dep = th_c; dmax = thc.dmax; goto lit; }   // the same marks: the same depths 
         for (y = 0, i = 0; y < h; y++)
             for (x = 0; x < w; x++, i++) {
                 int m;
@@ -118,8 +139,8 @@ static void holo_done(void)
             ui_yield();
         }
     lit:
-        /* the shape's own ramp: its rim blue, its deepest ring as far in as its size allows; a hairline is body */
-        if (holo_flat && dmax > 2) holo_flat = 0;      /* a heavy face (the wordmark) keeps its rings */
+        // the shape's own ramp: its rim blue, its deepest ring as far in as its size allows; a hairline is body 
+        if (holo_flat && dmax > 2) holo_flat = 0;      // a heavy face (the wordmark) keeps its rings 
         pmax = TH_PMAX[holo_flat ? 1 : dmax > 9 ? 9 : dmax];
         for (d = 1; d <= TH_DEEP; d++) {
             int p = dmax > 1 && !holo_flat ? (d - 1) * pmax / (dmax - 1) : pmax;
@@ -141,14 +162,14 @@ static void holo_done(void)
                 }
                 t = p >> 4;
                 if (t < 7 && bay[X & 3] < (p & 15)) t++;
-                t += C_HOLO0;                           /* a mark is inside the clip: written as it is */
+                t += C_HOLO0;                           // a mark is inside the clip: written as it is 
                 b = &row[X >> 1];
                 *b = X & 1 ? (uint8_t)((*b & 0xF0) | t) : (uint8_t)((*b & 0x0F) | t << 4);
             }
         }
     }
     hx0 = DMK_W; hy0 = DMK_H; hx1 = hy1 = -1;
-}
+}*/
 
 /* ---- the text audit (host builds): every text's ink box; a fill that covers one hides it */
 #ifdef DMK_TEXT_AUDIT

@@ -2507,8 +2507,8 @@ static void boot(uint32_t t)
     holo_veil = t >= BOOT_ARRIVE ? 256 : (int)((t - BOOT_NAME) * 256u / (BOOT_ARRIVE - BOOT_NAME));
     holo_heat = t <= BOOT_HEAT0 ? 0 : t >= BOOT_HEAT1 ? 255 : (int)((t - BOOT_HEAT0) * 112u / (BOOT_HEAT1 - BOOT_HEAT0));
     holo_bg = gnd;
-    text_c(DMK_W / 2, y1, "dem", &FK, HOLO);
-    text_c(DMK_W / 2, y2, "ake", &FK, HOLO);
+    text_c(DMK_W / 2, y1, "ha", &FK, HOLO);
+    text_c(DMK_W / 2, y2, "ze", &FK, HOLO);
     holo_veil = 256;
     holo_heat = 255;
     holo_under = 0;
@@ -2696,8 +2696,8 @@ static const uint8_t *ui_update(uint32_t step, int32_t code)
 #endif
     holo_pat = (uint8_t)(pat++ % 6u);
     fill(0, 0, DMK_W, DMK_H, gnd);
-    text_c(DMK_W / 2, y1, "dem", &FK, HOLO);
-    text_c(DMK_W / 2, y2, "ake", &FK, HOLO);
+    text_c(DMK_W / 2, y1, "ha", &FK, HOLO);
+    text_c(DMK_W / 2, y2, "ze", &FK, HOLO);
     if (step < 9u) {
         text_c(DMK_W / 2, 142, step >= 5u ? "Writing Demake" : "Installing", &FM, lit);
         text_c(DMK_W / 2, 168, step >= 5u ? "About a minute: leave the cable in" : SAY[step < 6u ? step : 0], &FS, C_LABEL);

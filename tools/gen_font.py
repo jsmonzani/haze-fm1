@@ -23,15 +23,17 @@ ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "firmware" / "gen" / "dmk_font.h"
 GEIST = ROOT / "assets" / "fonts" / "Geist[wght].ttf"
 # Kiloy (Marvadesign, the owner's copy): titles and headings. Not in the repo; only its bitmaps are committed
-KILOY = Path(os.environ.get("DMK_KILOY", Path.home() / "Documents/Music/Git/Demake/Kiloy — Rounded Techno Font/Kiloy.ttf"))
+# KILOY = Path(os.environ.get("DMK_KILOY", Path.home() / "Documents/Music/Git/Demake/Kiloy — Rounded Techno Font/Kiloy.ttf"))
+KILOY = ROOT / "assets" / "fonts" / "ClimateCrisis-Regular-VariableFont_YEAR.ttf" # SIL font
 
 FACES = [  # name, font, weight (a variable font's axis, or None), size in px (the em), bits a pixel
     ("FS", GEIST, 500, 12, 2),                       # labels, small text
     ("FM", GEIST, 500, 20, 2),                       # values, names
     ("FH", GEIST, 500, 24, 2),                       # a page's title (its row the grey half)
     ("FN", GEIST, 400, 36, 2),                       # the one big thing in a card: the chord now
-    ("FL", KILOY, None, 40, 2),                      # the wordmark (the boot): Kiloy, used sparingly
-    ("FK", KILOY, None, 56, 2, "abcdefghijklmnopqrstuvwxyz"),   # a sound's mark: its initial, the letters only
+    ("FK", KILOY, None, 56, 2, "haze"),   # title
+    #("FL", KILOY, None, 40, 2),                      # the wordmark (the boot): Kiloy, used sparingly
+    #("FK", KILOY, None, 56, 2, "abcdefghijklmnopqrstuvwxyz"),   # a sound's mark: its initial, the letters only
 ]
 EXTRA = "—–·…×°’♭♯→−"
 CHARS = [chr(c) for c in range(32, 127)] + list(EXTRA)

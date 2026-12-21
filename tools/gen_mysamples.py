@@ -32,7 +32,7 @@ BANK_A = 32  # the FM-1's bank in the app slot (2.5); the owner picks it
 #   SUS_CUT = 3.0, LOOP_MIN = 1.5, LOOP_MAX = 2.0, ONE_MAX = 3.0
 # (Ensure LOOP_MAX < SUS_CUT and crossfade XF_SEC fits comfortably inside the loop.)
 SUS_CUT = 3.0 #0.9
-LOOP_MIN = 1.5 #0.3
+LOOP_MIN = 0.3 #0.3 1.5
 LOOP_MAX = 2.0 #0.45
 ONE_MAX = 3.0 #1.2
 CROSSFADE_SEC = 0.08
@@ -598,6 +598,8 @@ def main() -> None:
     tot = sum(len(e["data"]) for e in ordered)
     ta = sum(len(e["data"]) for e in bank_a)
     print(f"{OUT.relative_to(ROOT)}: {len(ordered)} sounds, {tot} B ({ta} B in bank A, the first {BANK_A})")
+    if (tot > 340000):
+        print("Warning! Probably too much, over 340'000")
 
     DOC.parent.mkdir(parents=True, exist_ok=True)
     DOC.write_text(
