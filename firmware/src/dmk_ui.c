@@ -3138,10 +3138,28 @@ DMK_SMALL static void ui_encoder(int e, int d)
     int r = ui.row[ui.page], k;
     uint8_t *v;
     ui.boot_done = 1;
-    ui.full = 0;                                        /* the landscape: a knob turned, back to the page it turns */
+    if (e != E_PRESET) ui.full = 0;
+    //ui.full = 0;                                        /* the landscape: a knob turned, back to the page it turns */
     if (ui.btn_held) {                                  /* a held button's layer: it was used */
         int b;
         for (b = 0; b < B_COUNT; b++) if (ui.btn_held >> b & 1u) ui.btn_used |= (uint16_t)(1u << b);
+    }
+    if (e == E_PRESET && ui.full) {
+        uint8_t *sv = &ui.val[ui.synth][PG_SOUND][0][0], *pr = &ui.preset[ui.synth];
+        int tot = DMK_SAMPLES_N + lib_count(), n;
+        if (*pr < DMK_SAMPLES_N || *pr >= tot) *pr = *sv;
+        n = *pr + (d > 0 ? 1 : -1);
+        *pr = (uint8_t)(n < 0 ? tot - 1 : n >= tot ? 0 : n);
+        if (*pr < DMK_SAMPLES_N) { *sv = *pr; notice(DMK_SAMPLES[*sv].name); }
+        else {
+            char t[16];
+            int slot = lib_nth(*pr - DMK_SAMPLES_N);
+            lib_load(ui.synth, slot);
+            fmt_int(str_cat(t, slot < 9 ? "User 0" : "User "), slot + 1);
+            notice(t);
+        }
+        sp_sync();
+        return;
     }
     if (e == E_SELECT) {                                /* a step a click: a second the same way within 120 ms is the
                                                            same click (the owner's FM-1 sent two: 1, then 3) */

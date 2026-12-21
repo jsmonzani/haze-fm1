@@ -390,15 +390,15 @@ DMK_SMALL static void land_band(int sc, int dk, int lt)
             if (c == dk) c = C_HOLO0;                   /* (its glass, deep in the water) */
             cv_put(x, y, c != 0xFF && c != C_HOLO4 && bay(x, y) < 4 ? c : bay(x, y) < (y - 67) / 4 ? C_HOLO0 : C_HOLO1);
         }
-        for (y = 76; y < SC_H; y++) {                   /* a coping slanting across it to the bottom, the water both sides */
-            int x0 = (y - 76) * 132 / 42;
-            cv_rect(x0 - 3, y, 6, 1, lt); cv_put(x0 + 3, y, C_LABEL); cv_put(x0 + 4, y, C_HOLO0); cv_put(x0 - 4, y, C_HOLO7);
-        }
-        for (k = 0; k < 60; k++) {                      /* the diving board, out over the water from the corner */
-            int bx = SC_W - 1 - k, by = 114 - k * 2 / 5;
-            cv_rect(bx, by, 1, 6, k < 4 ? C_LABEL : bay(bx, by) < 12 ? lt : C_HOLO7);
-            cv_put(bx - 2, by + 8, C_HOLO0);            /* its shadow on the water */
-        }
+        //for (y = 76; y < SC_H; y++) {                   /* a coping slanting across it to the bottom, the water both sides */
+        //    int x0 = (y - 76) * 132 / 42;
+        //    cv_rect(x0 - 3, y, 6, 1, lt); cv_put(x0 + 3, y, C_LABEL); cv_put(x0 + 4, y, C_HOLO0); cv_put(x0 - 4, y, C_HOLO7);
+        //}
+        //for (k = 0; k < 60; k++) {                      /* the diving board, out over the water from the corner */
+        //    int bx = SC_W - 1 - k, by = 114 - k * 2 / 5;
+        //    cv_rect(bx, by, 1, 6, k < 4 ? C_LABEL : bay(bx, by) < 12 ? lt : C_HOLO7);
+        //    cv_put(bx - 2, by + 8, C_HOLO0);            /* its shadow on the water */
+        //}
     } else if (sc == 9) {                               /* CALIFORNIA: the street to the sun, palms along it */
         int vx = 114, vy = 66;
         for (x = 0; x < SC_W; x++) { int top = 66 - tri(x + 30, 90, 7) - tri(x, 31, 2); for (y = top; y < 68; y++) cv_put(x, y, bay(x, y) < 8 ? C_HOLO2 : C_HOLO1); }   /* hills */
