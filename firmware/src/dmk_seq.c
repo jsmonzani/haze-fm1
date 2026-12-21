@@ -353,7 +353,7 @@ static int metro_period_steps(void)
         for (i = 0; i < DMK_SYNTHS; i++) if (sq[i].steps > steps) steps = sq[i].steps;
     }
     if (!steps) return 0;
-    if ((steps % 6u) == 0u) return 6;
+    if ((steps % 3u) == 0u) return 3;
     if ((steps % 4u) == 0u) return 4;
     return 0;
 }
@@ -674,17 +674,18 @@ static void seq_init(void)
 {
     /* the first song's patterns, A minor at 72: the pad's chords over two bars, the piano's line over one, the
      * pluck's figure over twelve steps, so it lands somewhere new each bar */
-    static const uint8_t PAD[][3] = {{0, 16, 57}, {0, 16, 60}, {0, 16, 64}, {16, 16, 53}, {16, 16, 57}, {16, 16, 60}};
+    // default sequence
+    /*static const uint8_t PAD[][3] = {{0, 16, 57}, {0, 16, 60}, {0, 16, 64}, {16, 16, 53}, {16, 16, 57}, {16, 16, 60}};
     static const uint8_t PIANO[][3] = {{0, 3, 69}, {4, 2, 72}, {6, 2, 71}, {8, 4, 67}, {12, 4, 64}};
-    static const uint8_t PLUCK[][3] = {{0, 1, 76}, {3, 1, 69}, {6, 1, 72}, {9, 1, 74}};
+    static const uint8_t PLUCK[][3] = {{0, 1, 76}, {3, 1, 69}, {6, 1, 72}, {9, 1, 74}};*/
     ext_seen = 0;                                       /* no outside clock heard yet */
     unsigned i;
     for (i = 0; i < DMK_SYNTHS; i++) { arp[i].n = arp[i].held = arp[i].non = 0; arp[i].gated = 1; arp[i].rng = 0x9E3779B9u * (i + 7u); }
     for (i = 0; i < DMK_SYNTHS; i++) { sq[i].count = 0; sq[i].pos = 0; sq[i].rng = 0x2545F491u * (i + 1u); }   /* (Vary's dice) */
-    sq[0].steps = 32; sq[1].steps = 16; sq[2].steps = 12;
-    for (i = 0; i < sizeof PAD / sizeof PAD[0]; i++) seq_add(0, PAD[i][0], PAD[i][1], PAD[i][2], 100);
+    sq[0].steps = 128; sq[1].steps = 128; sq[2].steps = 128; // JSM long sequences by default
+    /*for (i = 0; i < sizeof PAD / sizeof PAD[0]; i++) seq_add(0, PAD[i][0], PAD[i][1], PAD[i][2], 100);
     for (i = 0; i < sizeof PIANO / sizeof PIANO[0]; i++) seq_add(1, PIANO[i][0], PIANO[i][1], PIANO[i][2], 100);
-    for (i = 0; i < sizeof PLUCK / sizeof PLUCK[0]; i++) seq_add(2, PLUCK[i][0], PLUCK[i][1], PLUCK[i][2], 100);
+    for (i = 0; i < sizeof PLUCK / sizeof PLUCK[0]; i++) seq_add(2, PLUCK[i][0], PLUCK[i][1], PLUCK[i][2], 100);*/
     seq_on = seq_rec = 0;
     for (i = 0; i < DMK_SYNTHS; i++) { unsigned k; for (k = 0; k < SEQ_LIVE; k++) sq[i].left[k] = 0, sq[i].wait[k] = 0; }
     pat_init();

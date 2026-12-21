@@ -587,9 +587,9 @@ DMK_SMALL static void ui_init(void)
      * env, level, tape, wow, reverb (its amount), echo (its send to the shared one, now its tape echo), pan] */
     static const uint8_t FIRST[DMK_SYNTHS] = {DMK_FIRST_PAD, DMK_FIRST_KEY, DMK_FIRST_PLUCK};   /* a pad, keys, a pluck */
     static const uint8_t SET[DMK_SYNTHS][13] = {         /* (tape, wow: the mix's since 0.5, the pad's) */
-        {48, 72, 112, 88, 104, 16, 72, 100, 1, 36, 84, 44, 52},
-        {0, 80, 56, 72, 96, 12, 76, 96, 1, 24, 60, 52, 72},
-        {0, 60, 0, 64, 112, 24, 80, 92, 0, 0, 72, 76, 40}};
+        {48, 72, 112, 88, 104, 16, 72, 100, 1, 36, 84, 44, 64}, // JSM center all voices
+        {0, 80, 56, 72, 96, 12, 76, 96, 1, 24, 60, 52, 64},
+        {0, 60, 0, 64, 112, 24, 80, 92, 0, 0, 72, 76, 64}};
     int s, p, r, k;
     for (s = 0; s < DMK_SYNTHS; s++)
         for (p = 0; p < PG_COUNT; p++)

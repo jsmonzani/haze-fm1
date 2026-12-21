@@ -32,9 +32,13 @@ ROLES = ["PAPER", "LINE", "LABEL", "INK", "HOLO0", "HOLO1", "HOLO2", "HOLO3", "H
          "HMARK", "A_INK1", "A_INK2", "A_LABEL"]
 MONO = {
     "paper": ["F5F5F2", "DCDCD8", "8E8E8A", "18181A"],
+    #"paper": ["efebe2", "DCDCD8", "8E8E8A", "18181A"],
     "night": ["141416", "2A2A2D", "77777A", "EDEDEA"],
 }
-THERMAL = ["2459FF", "5A48F6", "8E3AEA", "C02FD2", "E52BC2", "FF45C2", "FF8CDA", "FFDDF2"]   # rim to core
+# THERMAL = ["2459FF", "5A48F6", "8E3AEA", "C02FD2", "E52BC2", "FF45C2", "FF8CDA", "FFDDF2"]   # rim to core
+# THERMAL = ["02263f", "1c3795", "971a67", "ff353d", "f6cf13", "eebdad", "e7f1e1", "ffffcc"]   # retro colors
+# THERMAL = ["56896b", "c53731", "64a3d9", "eea474", "f09a95", "f0b98c", "f7d1d0", "f0dddf"]   # retro colors
+THERMAL= ["443DFF", "7F3CE5", "AF2DBE", "D92B7C", "EE4318", "F16C13", "F2A23A", "F2E7B8"]
 HOLO = {"paper": THERMAL + ["E52BC2"], "night": THERMAL + ["E52BC2"]}
 # the helpers: (from, to, share) of the monotone entries, PAPER = 0
 HELP = [(0, 3, 1 / 3), (0, 3, 2 / 3), (0, 2, 0.5)]
