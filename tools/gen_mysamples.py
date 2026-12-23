@@ -598,8 +598,8 @@ def main() -> None:
     tot = sum(len(e["data"]) for e in ordered)
     ta = sum(len(e["data"]) for e in bank_a)
     print(f"{OUT.relative_to(ROOT)}: {len(ordered)} sounds, {tot} B ({ta} B in bank A, the first {BANK_A})")
-    if (tot > 340000):
-        print("Warning! Probably too much, over 340'000")
+    if (tot > 342000):
+        print("Warning! Probably too much, over 342'000")
 
     DOC.parent.mkdir(parents=True, exist_ok=True)
     DOC.write_text(

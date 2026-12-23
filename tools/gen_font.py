@@ -27,10 +27,10 @@ GEIST = ROOT / "assets" / "fonts" / "Geist[wght].ttf"
 KILOY = ROOT / "assets" / "fonts" / "ClimateCrisis-Regular-VariableFont_YEAR.ttf" # SIL font
 
 FACES = [  # name, font, weight (a variable font's axis, or None), size in px (the em), bits a pixel
-    ("FS", GEIST, 500, 12, 2),                       # labels, small text
+    ("FS", GEIST, 700, 12, 2),                       # labels, small text
     ("FM", GEIST, 500, 20, 2),                       # values, names
     ("FH", GEIST, 500, 24, 2),                       # a page's title (its row the grey half)
-    ("FN", GEIST, 400, 36, 2),                       # the one big thing in a card: the chord now
+    #("FN", GEIST, 400, 36, 2),                       # the one big thing in a card: the chord now
     ("FK", KILOY, None, 56, 2, "haze"),   # title
     #("FL", KILOY, None, 40, 2),                      # the wordmark (the boot): Kiloy, used sparingly
     #("FK", KILOY, None, 56, 2, "abcdefghijklmnopqrstuvwxyz"),   # a sound's mark: its initial, the letters only

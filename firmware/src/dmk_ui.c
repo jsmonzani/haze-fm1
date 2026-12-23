@@ -2045,7 +2045,7 @@ static void stage_chord(void)                           /* the progression: its 
     nm[0] = 0;
     if (ch_shown == -1 && n) chord_name(nm, seq_key + pr->s[0].root, pr->s[0].q);
     else str_cat(nm, ch_name);
-    if (nm[0]) text_c(DMK_W / 2, SY + 40, nm, &FN, C_INK);
+    if (nm[0]) text_c(DMK_W / 2, SY + 40, nm, &FH /*JSM &FN */, C_INK);
     if (cells > show) { first = focus - 1; if (first > cells - show) first = cells - show; if (first < 0) first = 0; }
     for (i = 0; i < show; i++) {
         int j = first + i, x = cell_x(SX + 4, SW - 8, show, i), w = cell_w(SX + 4, SW - 8, show, i);
