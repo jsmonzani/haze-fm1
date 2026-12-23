@@ -500,7 +500,7 @@ static void colour_block(int sy, const synth_t *p, int32_t *x, int type)   /* (s
             }
             n += fx[sy].crk; fx[sy].crk = fx[sy].crk * 5 / 8;
             fx[sy].hum += 4870390;                      /* 50 Hz */
-            n += ((sinp((uint32_t)fx[sy].hum) + sinp((uint32_t)fx[sy].hum * 3u) / 3) * k3) >> 13;
+            // JSM n += ((sinp((uint32_t)fx[sy].hum) + sinp((uint32_t)fx[sy].hum * 3u) / 3) * k3) >> 13;
             x[i] += (n * g) >> 15;
         }
     } else if (type == FC_WARM) {                       /* a triode's lean: the lows and mids bent (an even harmonic, a
@@ -615,7 +615,8 @@ static void media_block(int sy, const synth_t *p, int32_t *x, int t)   /* (sy: t
                 if (a > fx[sy].fol) fx[sy].fol += (a - fx[sy].fol) >> 4; else fx[sy].fol -= (fx[sy].fol >> 13) + (fx[sy].fol > 0);
                 c = fx[sy].fol > 2048 ? 32768 : fx[sy].fol * 16;
                 fx[sy].nb += ((((int32_t)xs32(&fx[sy].mrng) >> 19) * k3 >> 7) - fx[sy].nb) >> 3;
-                y = ((y * (32768 - fx[sy].tenv / 4)) >> 15) + ((((fx[sy].nb * c) >> 15) * (fx[sy].tenv >> 1)) >> 15);
+                //JSM y = ((y * (32768 - fx[sy].tenv / 4)) >> 15) + ((((fx[sy].nb * c) >> 15) * (fx[sy].tenv >> 1)) >> 15);
+                y = (y * (32768 - fx[sy].tenv / 4)) >> 15;
             }
             y = curve(T_LIM, y);
         }
@@ -641,7 +642,7 @@ static void media_new(int sy, const synth_t *p, int32_t *x, int t)   /* (sy: the
     fx[sy].ng = g1;
     gs = (g1 - g0) / DMK_SUB;
     if (t == FM_VINYL) {
-        int32_t depth = k0 * 280, tone = T_OP[64 + k1 / 2], rum = k3;
+        int32_t depth = k0 * 280, tone = T_OP[64 + k1 / 2]; // JSM , rum = k3;
         uint32_t crk = (uint32_t)(k2 * k2) / 17u;       /* crackles a sample, in 2^-20: ~40 a second at full */
         int32_t m, d = fx[sy].md, ds;
         fx[sy].vph += 54045u * DMK_SUB;                 /* a turn each 1.8 s */
@@ -668,7 +669,7 @@ static void media_new(int sy, const synth_t *p, int32_t *x, int t)   /* (sy: the
             n += fx[sy].mcrk; fx[sy].mcrk = fx[sy].mcrk * 5 / 8;
             fx[sy].vrm[0] += mulc(187, (((int32_t)r >> 16) * 256) - fx[sy].vrm[0], 15);   /* ~40 Hz */
             fx[sy].vrm[1] += mulc(187, fx[sy].vrm[0] - fx[sy].vrm[1], 15);
-            n += ((fx[sy].vrm[1] >> 8) * rum) >> 9;     /* the rumble, ~-43 dB at full */
+            // JSM n += ((fx[sy].vrm[1] >> 8) * rum) >> 9;     /* the rumble, ~-43 dB at full */
             x[i] = curve(T_LIM, fx[sy].vlp[1] + ((n * g) >> 15));
         }
     } else if (t == FM_RADIO) {
@@ -690,9 +691,9 @@ static void media_new(int sy, const synth_t *p, int32_t *x, int t)   /* (sy: the
             int32_t y, n, g = g0 + gs * i;
             uint32_t r = xs32(&fx[sy].mrng);
             tp_buf[sy][fx[sy].tw++ & (TP_LEN - 1)] = (int16_t)sat16(x[i] / 2);   /* (the line kept, for a type after, at half level) */
-            n = ((int32_t)r >> 18) * sa >> 15;          /* hiss and, now and then, a crackle in it */
+            // JSM n = ((int32_t)r >> 18) * sa >> 15;          /* hiss and, now and then, a crackle in it */
             if ((r >> 12) < (uint32_t)k2 * 3u) fx[sy].mcrk = ((int32_t)xs32(&fx[sy].mrng) >> 19) * k2 >> 7;
-            n += fx[sy].mcrk; fx[sy].mcrk = fx[sy].mcrk * 3 / 4;
+            n /*+*/= fx[sy].mcrk; fx[sy].mcrk = fx[sy].mcrk * 3 / 4;
             y = clampi(mulc(lvl, x[i], 15) + ((n * g) >> 15), -49151, 49151);   /* (lvl 2^15 at most) */
             fx[sy].rhp[0] = op_step(fx[sy].rhp[0], y, chp); y -= fx[sy].rhp[0];
             fx[sy].rhp[1] = op_step(fx[sy].rhp[1], y, chp); y -= fx[sy].rhp[1];
@@ -727,8 +728,9 @@ static void media_new(int sy, const synth_t *p, int32_t *x, int t)   /* (sy: the
             j = (uint32_t)(pos >> 8); f = pos & 255;
             y = ((tp_buf[sy][j & (TP_LEN - 1)] * (256 - f) + tp_buf[sy][(j + 1) & (TP_LEN - 1)] * f) >> 8) * 2;
             fx[sy].tw++;
-            fx[sy].mph += mi;
-            n = ((((int32_t)r >> 22) * hiss) >> 9) + (sinp(fx[sy].mph) >> 10);
+            //fx[sy].mph += mi;
+            //n = ((((int32_t)r >> 22) * hiss) >> 9) + (sinp(fx[sy].mph) >> 10);
+            n = (((int32_t)r >> 22) * hiss) >> 9; // JSM remove motor noise
             y += (n * g) >> 15;                         /* under the level control: it raises them in the gaps */
             fx[sy].rhp[0] = op_step(fx[sy].rhp[0], y, chp); y -= fx[sy].rhp[0];   /* ~300 Hz up */
             fx[sy].rlp[0] = op_step(fx[sy].rlp[0], y, c);
