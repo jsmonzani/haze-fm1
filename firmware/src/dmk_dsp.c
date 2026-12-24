@@ -330,7 +330,21 @@ static void note_on_vel(int sy, int n, int src, int vel)
         int32_t v = (lfo[sy].sm * lfo[sy].gs) >> 15, end = p->loops == 2 ? p->lb : sm->loops && p->loops ? sm->loop1 : sm->blocks;
         st = clampi(st + ((v * ((sm->loops ? sm->loop0 : sm->blocks) / 2)) >> 15), 0, end - 2);
     }
-    strm_start(&o->m, &DMK_SAMPLES[p->smp < DMK_SAMPLES_N ? p->smp : 0], n, p->tune, p->fine, p->loops, st, p->la, p->lb);
+    //JSM
+    uint8_t base_smp = p->smp < DMK_SAMPLES_N ? p->smp : 0;
+    int kit_mode = (DMK_SAMPLES_N >= NKIT_SAMPLES  && base_smp >= (uint8_t)(DMK_SAMPLES_N - NKIT_SAMPLES ));
+    const dmk_sample_t *sm = &DMK_SAMPLES[base_smp];
+
+    if (kit_mode) {
+        int slot = n % NKIT_SAMPLES ; /* C -> N-4, C# -> N-3, D -> N-2, D# -> N-1 */
+        sm = &DMK_SAMPLES[(DMK_SAMPLES_N - NKIT_SAMPLES ) + slot];
+        n = 60 + ((n-60) / 12) * 12 ;//sm->root; //60; //50 + 7*(n >> 5); /* ou sm->root */
+    } else {
+        sm = &DMK_SAMPLES[p->smp < DMK_SAMPLES_N ? p->smp : 0];
+    }
+    strm_start(&o->m, sm, n, p->tune, p->fine, p->loops, st, p->la, p->lb);
+
+    //strm_start(&o->m, &DMK_SAMPLES[p->smp < DMK_SAMPLES_N ? p->smp : 0], n, p->tune, p->fine, p->loops, st, p->la, p->lb);
     o->l.on = 0;
     o->lay = (uint8_t)(p->lblend != 0);
     if (o->lay) strm_start(&o->l, &DMK_SAMPLES[p->lsmp < DMK_SAMPLES_N ? p->lsmp : 0], n, p->tune + p->ltune, p->fine, p->lloops, 0, 0, 0);
