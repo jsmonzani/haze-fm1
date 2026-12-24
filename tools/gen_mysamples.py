@@ -629,8 +629,8 @@ def main() -> None:
         f"{OUT.relative_to(ROOT)}: {len(ordered)} sounds ({len(kit_entries)} kit), "
         f"{tot} B ({ta} B in bank A, the first {BANK_A})"
     )
-    if tot > 340000:
-        print("Warning! Probably too much, over 340'000")
+    if tot > 362000:
+        print("Warning! Probably too much, over 362'000")
 
     DOC.parent.mkdir(parents=True, exist_ok=True)
     DOC.write_text(
