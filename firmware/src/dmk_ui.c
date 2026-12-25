@@ -917,7 +917,7 @@ static void field(int i, const char *label, int page, int row)
         return;
     }
     val_text(v, page, row, i);
-    text_mfit(x, Y_FIELDS + 16, w, v, on ? HOLO : C_INK);
+    text_mfit(x, Y_FIELDS + 16, w, v, on ? /*HOLO JSM*/ (THEME_DARK[theme] ? C_HOLO6 : C_HOLO3) : C_INK);
     meter(x, Y_FIELDS + 44, w, page == PG_SOUND && row == 0 && i == 0 ? *vp(page, row, i) * 127 / (DMK_SAMPLES_N - 1)
           : page == PG_ARR ? arr_meter(row, i) : *vp(page, row, i), choice_of(page, row, i), on, 0);
 }
@@ -2892,12 +2892,36 @@ DMK_SMALL static void ui_button(int b, int down)
             char m[28];
             ui.btn_used |= bit;
             if (b == B_OCTU) {
-                int from = syn_pat(ui.synth), q = spat_dup(ui.synth);
+                /*int from = syn_pat(ui.synth), q = spat_dup(ui.synth);
                 if (q < 0) { notice("Eight patterns: all in use"); return; }
                 fmt_int(str_cat(fmt_int(str_cat(m, "Pattern "), from + 1), " to "), q + 1);
                 notice(m);
+                return;*/
+                int cur = syn_pat(ui.synth);
+                ui.btn_used |= (uint16_t)(bit | 1u << B_SEQ);
+                if (pat_copy_src < 0) {
+                    pat_copy_src = (int8_t)cur;
+                    str_cat(fmt_int(str_cat(m, "Pattern "), cur + 1), " copied");
+                    notice(m);
+                    return;
+                }
+                {
+                    int src = pat_copy_src;
+                    if (src == cur) {
+                        seq_pat_copy_reset();
+                        notice("Paste cancelled");
+                        return;
+                    }
+                    if (spat_copy_to(ui.synth, src, cur) < 0) {
+                        seq_pat_copy_reset();
+                        notice("Paste cancelled");
+                        return;
+                    }
+                    seq_pat_copy_reset();
+                    str_cat(fmt_int(str_cat(fmt_int(str_cat(m, "Pasted "), src + 1), " on "), cur + 1), "");                    notice(m);
+                }
                 return;
-            }
+            }          
             if (ui.clear_arm == 4 && ui.now - ui.clear_at < 2000u) { notice(roll_clear(ui.synth) ? "Pattern cleared, chords off" : "Pattern cleared"); ui.clear_arm = 0; }
             else { ui.clear_arm = 4; ui.clear_at = ui.now; notice("OCT\xE2\x88\x92 again: clear"); }
             return;

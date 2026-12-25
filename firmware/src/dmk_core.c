@@ -39,6 +39,7 @@ DMK_SMALL void dmk_init(uint32_t seed)                  /* (once: for size) */
     samples = 0;
     theme = 0;
     seq_init();
+    seq_pat_copy_reset();
     chord_init();
     ui_init();
     store_boot();

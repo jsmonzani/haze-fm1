@@ -557,6 +557,7 @@ static int song_load(int i)
     uint32_t n;
     if (i < 0 || i >= ST_SONGS || st_load(slot_at(i), ST_MAGIC_SONG, &n, 0) || song_unpack(st_buf + ST_HDR, n)) return -1;
     song_mark();
+    seq_pat_copy_reset();
     return 0;
 }
 static int song_erase(int i)                            /* an empty record: the slot reads as empty */

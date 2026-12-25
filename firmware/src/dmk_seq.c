@@ -83,6 +83,8 @@ static void seq_quiet(int s);
 static void seq_quiet_from(int lead);
 static void chord_quiet(void);
 static void chord_start(void);
+static volatile int8_t pat_copy_src = -1;               /* -1: neutral (no pattern copied yet) */
+
 
 static int syn_pat(int s) { return scn[scn_cur].pat[s]; }   /* the pattern synth s plays */
 static void spat_keep(int s)                            /* synth s's roll into its pattern */
@@ -105,6 +107,35 @@ static void spat_load(int s, int p)                     /* pattern p into synth 
     for (i = 0; i < sq[s].count; i++) sq[s].n[i] = q->n[i];
     sq[s].pos = 0;
     spat_gen[s]++;
+}
+
+static void seq_pat_copy_reset(void)
+{
+    pat_copy_src = -1;
+}
+
+static int spat_copy_to(int s, int src, int dst)        /* copy pattern src into dst on synth s; 0 ok, -1 invalid */
+{
+    int i;
+    if (s < 0 || s >= DMK_SYNTHS) return -1;
+    if (src < 0 || src >= SYN_PATS || dst < 0 || dst >= SYN_PATS) return -1;
+    if (src == dst) return -1;
+
+    spat_keep(s);                                       /* keep current open roll before copying */
+    if (syn_pat(s) == src) {
+        pseq_t *q = &spat[s][src];
+        q->count = sq[s].count;
+        q->steps = sq[s].steps;
+        q->used = 1;
+        for (i = 0; i < sq[s].count; i++) q->n[i] = sq[s].n[i];
+    }
+    spat[s][dst] = spat[s][src];
+    spat[s][dst].used = 1;
+
+    if (syn_pat(s) == dst) {
+        spat_load(s, dst);
+    }
+    return 0;
 }
 static void scn_keep(void)                              /* the scene open, its rolls into their patterns */
 {
@@ -689,5 +720,6 @@ static void seq_init(void)
     seq_on = seq_rec = 0;
     for (i = 0; i < DMK_SYNTHS; i++) { unsigned k; for (k = 0; k < SEQ_LIVE; k++) sq[i].left[k] = 0, sq[i].wait[k] = 0; }
     pat_init();
+    seq_pat_copy_reset();
     song_init();
 }
