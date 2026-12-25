@@ -7,7 +7,8 @@ with a row each in assets/samples/PROCESSING.md.
   .venv/bin/python tools/gen_samples.py [--wav build/samples]
 
 The originals are read from SRC (untouched) and never written. Each sound
-keeps a sanitized version of its original filename (spaces removed, max 12 chars).
+keeps a sanitized version of its original filename (spaces preserved, trailing
+'L' loop flag stripped when present, max 12 chars).
 """
 import argparse
 import re
@@ -47,15 +48,19 @@ MAX_NAME_LEN = 12
 
 def sanitize_sample_name(stem: str, used_names: set[str]) -> str:
     """Build a unique C-safe sample name from the original filename stem,
-    stripping a leading 'JS' prefix, removing spaces, and limiting to MAX_NAME_LEN chars."""
+    stripping a leading 'JS' prefix and trailing 'L' loop marker, preserving
+    spaces, and limiting to MAX_NAME_LEN chars."""
     cleaned = re.sub(r"^js[\s_-]*", "", stem, flags=re.IGNORECASE)
-    cleaned = cleaned.replace(" ", "")
-    cleaned = re.sub(r"[^A-Za-z0-9_-]", "_", cleaned)
-    cleaned = re.sub(r"_+", "_", cleaned).strip("_")
+    cleaned = re.sub(r"L$", "", cleaned)
+    cleaned = re.sub(r"[^A-Za-z0-9 _-]", "_", cleaned)
+    cleaned = re.sub(r"_+", "_", cleaned).strip(" _")
     if not cleaned:
         cleaned = "sample"
 
-    base = cleaned[:MAX_NAME_LEN]
+    base = cleaned[:MAX_NAME_LEN].rstrip(" ")
+    if not base:
+        base = "sample"
+
     if base not in used_names:
         used_names.add(base)
         return base
@@ -63,7 +68,8 @@ def sanitize_sample_name(stem: str, used_names: set[str]) -> str:
     idx = 1
     while True:
         suffix = f"_{idx}"
-        candidate = f"{cleaned[:MAX_NAME_LEN - len(suffix)]}{suffix}"
+        prefix = cleaned[: MAX_NAME_LEN - len(suffix)].rstrip(" ")
+        candidate = f"{prefix}{suffix}"
         if candidate not in used_names:
             used_names.add(candidate)
             return candidate
@@ -320,11 +326,17 @@ def kind_of(x: np.ndarray, sr: int, root: int) -> tuple[str, float, float]:
     return "pad", att, end
 
 
-def cut_and_loop(y: np.ndarray, sr: int, kind: str, end_level: float):
+def cut_and_loop(
+    y: np.ndarray,
+    sr: int,
+    kind: str,
+    end_level: float,
+    force_loop: bool = False,
+):
     """Cut the sample, pick a block-aligned loop (28 samples/block), and bake crossfade."""
     block_sz = 28
     y = y.copy()
-    if kind in ("pluck", "key") and end_level < 0.15:
+    if (not force_loop) and kind in ("pluck", "key") and end_level < 0.15:
         env = rms_env(y, sr)
         pk = float(env.max())
         below = np.where(env < pk * 10.0 ** (-50.0 / 20.0))[0]
@@ -420,6 +432,7 @@ def write_wav(path: Path, x: np.ndarray, sr: int) -> None:
 
 
 def encode_entry(num: int, path: Path, used_names: set[str], is_kit: bool = False) -> dict:
+    force_loop = (not is_kit) and path.stem.endswith("L")
     x, sr_in = load(path)
     name = sanitize_sample_name(path.stem, used_names)
 
@@ -445,7 +458,7 @@ def encode_entry(num: int, path: Path, used_names: set[str], is_kit: bool = Fals
     else:
         root, cents = note_of(x, sr_in)
         kind, _att, endl = kind_of(y, sr, root)
-        y, l0, l1 = cut_and_loop(y, sr, kind, endl)
+        y, l0, l1 = cut_and_loop(y, sr, kind, endl, force_loop=force_loop)
 
     y = y / (np.abs(y).max() + 1e-12) * 0.891
     fi = max(1, int(0.002 * sr))
