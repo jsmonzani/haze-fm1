@@ -933,21 +933,21 @@ static void head(void)
         fmt_int(str_cat(t, "Pattern "), syn_pat(ui.synth) + 1);
         text(x + 7, 6, t, &FH, C_LABEL);
     }
-    {                                                   /* the synths by their sounds' initials, S F G: the current lit */
-        int rx = DMK_W - PAD - 1, bw = 17, y = 6 + FH.ascent - FS.ascent - 3;
+{                                                   /* the synths by their sounds' initials, S F G: the current lit */
+        int rx = DMK_W - PAD - 1, bw = 17, bh = FH.ascent + 4, by = 4;
+        int ty = by + (bh - FS.ascent) / 2;
         for (i = DMK_SYNTHS - 1; i >= 0; i--) {
             char ini[2] = {DMK_SAMPLES[VS(i, PG_SOUND, 0, 0)].name[0], 0};
             int bx = rx - bw;
             if (ini[0] >= 'a' && ini[0] <= 'z') ini[0] = (char)(ini[0] - 32);
             if (i == ui.synth) {                        /* the current one lit, its white letter on the light: the
                                                            light held under its pale core, so the letter stays clear */
-                holo_heat = 72; round_fill(bx, y - 3, bw, bw, 5, HOLO); holo_heat = 255;
+                holo_heat = 72; round_fill(bx, by, bw, bh, 5, HOLO); holo_heat = 255;
             }
-            text_c(bx + bw / 2 + 1, y, ini, &FS, i == ui.synth ? (THEME_DARK[theme] ? C_INK : C_PAPER) : C_LABEL);   /* (white on it) */
+            text_c(bx + bw / 2 + 1, ty, ini, &FS, i == ui.synth ? (THEME_DARK[theme] ? C_INK : C_PAPER) : C_LABEL);   /* (white on it) */
             rx = bx - 3;
         }
-    }
-}
+    }}
 
 static void field_show(int i, const char *label, const char *v, int m)
 {
