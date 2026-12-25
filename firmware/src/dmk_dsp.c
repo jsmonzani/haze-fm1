@@ -332,13 +332,19 @@ static void note_on_vel(int sy, int n, int src, int vel)
     }
     //JSM
     uint8_t base_smp = p->smp < DMK_SAMPLES_N ? p->smp : 0;
-    int kit_mode = (DMK_SAMPLES_N >= NKIT_SAMPLES  && base_smp >= (uint8_t)(DMK_SAMPLES_N - NKIT_SAMPLES ));
+    int kit_mode = (DMK_SAMPLES_N >= NKIT_SAMPLES && base_smp >= (uint8_t)(DMK_SAMPLES_N - NKIT_SAMPLES));
     const dmk_sample_t *sm = &DMK_SAMPLES[base_smp];
 
     if (kit_mode) {
-        int slot = (n-1) % NKIT_SAMPLES ; /* C -> N-4, C# -> N-3, D -> N-2, D# -> N-1 */
-        sm = &DMK_SAMPLES[(DMK_SAMPLES_N - NKIT_SAMPLES ) + slot];
-        n = 60 + ((n-60) / NKIT_SAMPLES) * 12 ;//sm->root; //60; //50 + 7*(n >> 5); /* ou sm->root */
+        int rel = (int)n - 53; /* Fa MIDI (F3) comme point de départ */
+        int slot = rel % NKIT_SAMPLES;
+        int oct = rel / NKIT_SAMPLES;
+        if (slot < 0) {
+            slot += NKIT_SAMPLES;
+            oct -= 1;
+        }
+        sm = &DMK_SAMPLES[(DMK_SAMPLES_N - NKIT_SAMPLES) + slot];
+        n = 53 + oct * 12;
     } else {
         sm = &DMK_SAMPLES[p->smp < DMK_SAMPLES_N ? p->smp : 0];
     }
