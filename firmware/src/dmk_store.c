@@ -39,11 +39,11 @@ static uint32_t song_gen[ST_SONGS];                     /* each slot's (0: empty
 static uint8_t song_prog[ST_SONGS];                     /* each slot's progression, for its name */
 /* a new song's name (the owner: a name made up as it is first saved): two words, kept in the Songs page's values,
  * which nothing else uses (its row 1: the words' places and a mark; a song of before has none, its progression's) */
-static const char *const NM_A[24] = {"Quiet", "Late", "Slow", "Pale", "Low", "Soft", "Blue", "Neon", "Paper", "Glass",
-    "Silver", "Hazy", "Faded", "Warm", "Still", "Hollow", "Velvet", "Distant", "Sleepy", "Empty", "Golden", "Rainy", "Lunar", "Small"};
+static const char *const NM_A[24] = {"Quiet", "Late", "Slow", "Pale", "Low", "Soft", "Blue", "Faint", "Paper", "Glass",
+    "Generative", "Hazy", "Faded", "Warm", "Still", "Hollow", "Velvet", "Distant", "Sleepy", "Empty", "Golden", "Rainy", "Retro", "Small"};
 static const char *const NM_B[24] = {"harbour", "radio", "window", "tape", "motel", "garden", "station", "lantern", "signal",
-    "orchard", "tide", "hallway", "rooftop", "meadow", "comet", "ferry", "arcade", "forest", "pool", "street", "screen",
-    "cassette", "palms", "lights"};
+    "voices", "tide", "hallway", "echo", "meadow", "comet", "ferry", "Spring", "forest", "hush", "street", "statues",
+    "cassette", "island", "lights"};
 static char song_nm[ST_SONGS][20];                      /* each slot's name, if it has one ("" : its progression's) */
 static uint8_t song_nw[ST_SONGS];                       /* a slot written by a newer firmware: used, not opened (it
                                                            read as empty, and a save went over it) */
