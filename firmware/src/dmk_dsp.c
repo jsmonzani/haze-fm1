@@ -112,6 +112,7 @@ typedef struct {
     uint32_t lrate;
     int32_t ldepth;
     uint16_t lfade;
+    uint8_t lnoise;
 } synth_t;
 enum { LT_PITCH, LT_CUTOFF, LT_LEVEL, LT_PAN, LT_START };         /* the LFO's targets */
 static synth_t syn[DMK_SYNTHS];
@@ -138,10 +139,10 @@ typedef struct {
     strm_t m, l;                   /* the sound's recording; its layer's (l.on: blended in) */
     uint32_t age, rng;
     int32_t env, lp, bp, lp2, bp2, lastv;   /* lastv: its last sample out, for a steal's fade */
-    int32_t ltp, gl, vg;           /* the layer's tone; glide's way still to go (cents Q4); velocity's level (Q15) */
+    int32_t ltp, lhp, lhpe, gl, vg;      /* lhp/lhpe: low-cut ~200 Hz du bruit de layer */
     int16_t drift, dgoal, det;     /* MOTION's drift, its goal, the note's own detune (cents Q4) */
     int16_t kcut;                  /* the cutoff's offset for this note: velocity and the key's tracking, indexes */
-    uint8_t lay;                   /* the note has a layer: blended to its end and past it (to silence, not cut) */
+    uint8_t lay, lnoise;           /* lay: layer actif; lnoise: couche en mode bruit */
     uint16_t blocks;               /* blocks since the note began: vibrato's fade-in */
     uint8_t stage, note, sy, on, src, vel;   /* stage: 0 silent, 1 attack, 2 decay and sustain, 3 release */
 } voice_t;
@@ -228,6 +229,7 @@ static int32_t smp_next(strm_t *o)
 static int32_t smp_next_m(voice_t *v)
 {
     strm_t *o = &v->m;
+    
     if (!o->loop && o->blk + 1u >= o->end && o->bi < 28) {   /* a one-shot's last block faded out (LOOP off on a
                                                            looped recording cut it at up to -12 dBFS: a click) */
         int32_t r = o->buf[o->bi] * (28 - o->bi) / 28;
@@ -238,8 +240,8 @@ static int32_t smp_next_m(voice_t *v)
         if (o->blk + 1u >= o->end) {
             if (!o->loop) {                             /* a one-shot's end: the voice's, unless its layer still sounds */
                 o->on = 0; o->blk = o->end;
-                if (!(v->lay && v->l.on)) { v->stage = 0; v->env = 0; }
-                return 0;
+                if (!(v->lay && !v->lnoise && v->l.on)) { v->stage = 0; v->env = 0; }
+                    return 0;
             }
             strm_wrap(o);
         } else {
@@ -352,8 +354,13 @@ static void note_on_vel(int sy, int n, int src, int vel)
 
     //strm_start(&o->m, &DMK_SAMPLES[p->smp < DMK_SAMPLES_N ? p->smp : 0], n, p->tune, p->fine, p->loops, st, p->la, p->lb);
     o->l.on = 0;
+    o->lnoise = (uint8_t)(p->lnoise != 0);
     o->lay = (uint8_t)(p->lblend != 0);
-    if (o->lay) strm_start(&o->l, &DMK_SAMPLES[p->lsmp < DMK_SAMPLES_N ? p->lsmp : 0], n, p->tune + p->ltune, p->fine, p->lloops, 0, 0, 0);
+    o->lhp = o->lhpe = 0;
+    if (o->lay && !o->lnoise) {
+        strm_start(&o->l, &DMK_SAMPLES[p->lsmp < DMK_SAMPLES_N ? p->lsmp : 0],
+                n, p->tune + p->ltune, p->fine, p->lloops, 0, 0, 0);
+    }
     o->ltp = 0;
     o->rng = o->rng * 1664525u + 1013904223u + (uint32_t)n;
     o->det = p->motion == FO_DRIFT ? (int16_t)((int32_t)((o->rng >> 16) % 801u) - 400) * p->ok[1] / 127 : 0;
@@ -1926,6 +1933,8 @@ static void voices_run(int half)
             if (o->l.on) o->l.inc = c ? inc_by(o->l.inc0, c) : o->l.inc0;
             inc = o->m.inc << p->grit;
             if (o->l.on) linc = o->l.inc << p->grit;
+            inc = o->m.inc << p->grit;
+            if (o->l.on) linc = o->l.inc << p->grit;
             idx = p->cut + mul24(p->fenv, e0) + o->kcut;
             idx += lfo_cut[o->sy][b];                   /* and its cutoff */
             idx = clampi(idx, 0, 255);
@@ -1962,17 +1971,21 @@ static void voices_run(int half)
                     o->m.ph -= 65536u; o->m.a = o->m.b; o->m.b = smp_next_m(o);
                 }
                 x = o->m.a + (((o->m.b - o->m.a) * (int32_t)(o->m.ph >> 1)) >> 15);
-                if (o->lay) {                           /* the LAYER: its own recording, its tone, blended in; ended, silence
-                                                           glided in by its tone (a cut would click) */
+                if (o->lay) {                           /* the LAYER: its own recording or noise, its tone, blended in */
                     int32_t xl = 0;
-                    if (o->l.on) {
+                    if (o->lnoise) {
+                        int32_t raw = (int32_t)xs32(&o->rng) >> 16;
+                        uint32_t c_raw = 1870u * (uint32_t)gs;
+                        int32_t c_hp = c_raw < 32767u ? (int32_t)c_raw : 32767;
+                        xl = raw - rv_lp(&o->lhp, &o->lhpe, raw, c_hp);
+                    } else if (o->l.on) {
                         o->l.ph += linc;
                         while (o->l.ph >= 65536u) { o->l.ph -= 65536u; o->l.a = o->l.b; o->l.b = smp_next(&o->l); }
                         xl = o->l.a + (((o->l.b - o->l.a) * (int32_t)(o->l.ph >> 1)) >> 15);
                     }
                     o->ltp += ((xl - o->ltp) * p->ltone) >> 15;
                     x += ((o->ltp - x) * p->lblend) >> 15;
-                    if (!o->m.on && !o->l.on && o->ltp > -64 && o->ltp < 64) { o->stage = 0; o->env = 0; }   /* both through */
+                    if (!o->m.on && !o->lnoise && !o->l.on && o->ltp > -64 && o->ltp < 64) { o->stage = 0; o->env = 0; }   /* both through */
                 }
                 if (p->drive > 256) x = (curve(T_SAT, (x * p->drive) >> 8) * p->dcomp) >> 8;   /* DRIVE: into the filter */
                 y = vfilt(o, p->ftype, x, f, f2, q, q1);

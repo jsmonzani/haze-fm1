@@ -122,8 +122,12 @@ static const char *const TARGETS[] = {"Pitch", "Cutoff", "Level", "Pan", "Start"
 static const char *const SYNCS[] = {"Free", "4 bars", "2 bars", "1 bar", "1/2", "1/4", "1/8", "1/16"};
 static const uint8_t SYNC16[8] = {0, 64, 32, 16, 8, 4, 2, 1};   /* sixteenths a cycle */
 static const char *const RESTARTS[] = {"Free", "A note"};   /* the LFO from its start on a phrase's first note */
-static const char *const LTUNES[] = {"\xE2\x88\x92" "2 oct", "\xE2\x88\x92" "1 oct", "\xE2\x88\x92" "5th", "Unison", "+5th", "+1 oct", "+2 oct"};
-static const int8_t LTUNE[7] = {-24, -12, -7, 0, 7, 12, 24};
+#define LTUNE_NOISE 127
+static const char *const LTUNES[] = {
+    "\xE2\x88\x92" "2 oct", "\xE2\x88\x92" "1 oct", "\xE2\x88\x92" "5th",
+    "Unison", "+5th", "+1 oct", "+2 oct", "Noise"
+};
+static const int8_t LTUNE[8] = {-24, -12, -7, 0, 7, 12, 24, LTUNE_NOISE};
 static const char *const GRITS[] = {"Off", "22 kHz", "11 kHz"};
 static const char *const LOOPS[] = {"Off", "Full", "Set"};   /* Set: the Loop row's region (the layer's: the first two) */
 /* each track's REVERB (dmk_dsp's RV_; the owner's, 0.4.17: the shared verbs' twelve gone), its knobs by type: AMOUNT
@@ -154,7 +158,7 @@ static const choice_t CHOICE[] = {
     {PG_GLOBAL, 3, 3, DMK_THEMES, THEME_NAME}, {PG_GLOBAL, 0, 4, FX_COLOURS, COLOURS}, {PG_GLOBAL, 1, 4, SP_N, SPACES},
     {PG_GLOBAL, 2, 4, FX_MEDIAS, MEDIAS}, {PG_ROLL, 1, 3, 2, KEEPS}, {PG_ROLL, 1, 1, 7, RANGES}, {PG_CHORD, 0, 2, 4, SPREADS},
     {PG_ROLL, 2, 0, AR_N, ARPS}, {PG_ROLL, 2, 1, 9, ARPDIVS}, {PG_ROLL, 2, 2, 4, ARPOCTS}, {PG_ROLL, 2, 4, 2, HOLDS}, {PG_LFO, 0, 2, 5, LFOS}, {PG_LFO, 0, 4, 5, TARGETS},
-    {PG_LFO, 1, 0, 8, SYNCS}, {PG_LFO, 1, 1, 2, RESTARTS}, {PG_LFO, 1, 4, 5, TARGETS}, {PG_SOUND, 1, 1, 7, LTUNES}, {PG_SOUND, 1, 2, 2, LOOPS},
+    {PG_LFO, 1, 0, 8, SYNCS}, {PG_LFO, 1, 1, 2, RESTARTS}, {PG_LFO, 1, 4, 5, TARGETS}, {PG_SOUND, 1, 1, 8, LTUNES}, {PG_SOUND, 1, 2, 2, LOOPS},
     {PG_SOUND, 2, 3, 3, GRITS},
     {PG_CHORD, 0, 0, 5, VOICINGS}, {PG_CHORD, 0, 1, 5, INVERTS}, {PG_CHORD, 0, 4, 20, PROGS}, {PG_CHORD, 1, 4, 20, PROGS},
     {PG_CHORD, 1, 0, 12, KEYS}, {PG_CHORD, 1, 1, 6, MODENAMES}, {PG_CHORD, 1, 2, 4, CHANGES}, {PG_CHORD, 1, 3, 5, RHYTHMS},
@@ -444,7 +448,8 @@ DMK_SMALL static void sp_sync(void)                /* (on a control turned: for 
         /* the LAYER: a second recording under the sound, through its filter and envelope */
         p->lsmp = (uint8_t)(VS(s, PG_SOUND, 1, 4) < DMK_SAMPLES_N ? VS(s, PG_SOUND, 1, 4) : 0);
         p->lblend = VS(s, PG_SOUND, 1, 0) * 258;
-        p->ltune = LTUNE[choice_index(choice_of(PG_SOUND, 1, 1), VS(s, PG_SOUND, 1, 1))];
+        p->ltune  = LTUNE[choice_index(choice_of(PG_SOUND, 1, 1), VS(s, PG_SOUND, 1, 1))];
+        p->lnoise = (uint8_t)(p->ltune == LTUNE_NOISE);
         p->lloops = (uint8_t)(VS(s, PG_SOUND, 1, 2) >= 64);
         p->ltone = T_OP[64 + VS(s, PG_SOUND, 1, 3) / 2];
         /* VOICE: glide (30 ms .. 18 s to a hair's breadth), velocity, the key's tracking (127: the cutoff moves with
@@ -564,7 +569,7 @@ static void delay_defaults(int s)                       /* a synth's DELAY: off,
 static void snd_new_defaults(int s)
 {
     uint8_t *l = ui.val[s][PG_SOUND][1], *vo = ui.val[s][PG_SOUND][2], *f = ui.val[s][PG_LFO][0], *y = ui.val[s][PG_LFO][1];
-    l[0] = 0; l[1] = choice_val(3, 7); l[2] = choice_val(1, 2); l[3] = 127; l[4] = ui.val[s][PG_SOUND][0][0];
+    l[0] = 0; l[1] = choice_val(3, 8); l[2] = choice_val(1, 2); l[3] = 127; l[4] = ui.val[s][PG_SOUND][0][0];
     vo[0] = 0; vo[1] = 0; vo[2] = 0; vo[3] = choice_val(0, 3); vo[4] = 64;
     ui.val[s][PG_FILTER][0][3] = 0;
     f[0] = 64; f[1] = 0; f[2] = choice_val(0, 5); f[3] = 0; f[4] = choice_val(LT_CUTOFF, 5);
