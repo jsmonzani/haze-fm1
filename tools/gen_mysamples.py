@@ -577,7 +577,7 @@ def main() -> None:
     rest = [e for e in entries if e not in bank_a]
     bank_a = sorted(bank_a, key=lambda e: e["num"])
     ordered = bank_a + rest + kit_entries
-
+    kit_start = len(bank_a) + len(rest)
     first_idx = {}
     for k in ("pad", "key", "pluck"):
         first_idx[k] = next((i for i, e in enumerate(ordered) if e["kind"] == k), 0)
@@ -607,6 +607,7 @@ def main() -> None:
         f"#define DMK_SAMPLES_N {len(ordered)}",
         "#endif",
         f"#define NKIT_SAMPLES {len(kit_entries)}",
+        f"#define KIT_START {kit_start}",
         f"#define DMK_FIRST_PAD {first_idx['pad']}",
         f"#define DMK_FIRST_KEY {first_idx['key']}",
         f"#define DMK_FIRST_PLUCK {first_idx['pluck']}",

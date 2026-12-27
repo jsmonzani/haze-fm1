@@ -22,6 +22,7 @@ typedef struct {
 #define DMK_SAMPLES_N 34
 #endif
 #define NKIT_SAMPLES 14
+#define KIT_START 20
 #define DMK_FIRST_PAD 0
 #define DMK_FIRST_KEY 10
 #define DMK_FIRST_PLUCK 11

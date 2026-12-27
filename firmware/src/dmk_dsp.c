@@ -334,7 +334,9 @@ static void note_on_vel(int sy, int n, int src, int vel)
     }
     //JSM
     uint8_t base_smp = p->smp < DMK_SAMPLES_N ? p->smp : 0;
-    int kit_mode = (DMK_SAMPLES_N >= NKIT_SAMPLES && base_smp >= (uint8_t)(DMK_SAMPLES_N - NKIT_SAMPLES));
+    int kit_mode = (KIT_START + NKIT_SAMPLES <= DMK_SAMPLES_N &&
+                    base_smp >= KIT_START &&
+                    base_smp < (KIT_START + NKIT_SAMPLES));
     const dmk_sample_t *sm = &DMK_SAMPLES[base_smp];
 
     if (kit_mode) {
@@ -345,10 +347,10 @@ static void note_on_vel(int sy, int n, int src, int vel)
             slot += NKIT_SAMPLES;
             oct -= 1;
         }
-        sm = &DMK_SAMPLES[(DMK_SAMPLES_N - NKIT_SAMPLES) + slot];
+        sm = &DMK_SAMPLES[KIT_START + slot];
         n = 53 + oct * 12;
     } else {
-        sm = &DMK_SAMPLES[p->smp < DMK_SAMPLES_N ? p->smp : 0];
+        sm = &DMK_SAMPLES[base_smp];
     }
     strm_start(&o->m, sm, n, p->tune, p->fine, p->loops, st, p->la, p->lb);
 
