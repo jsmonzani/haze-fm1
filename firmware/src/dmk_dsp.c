@@ -703,7 +703,7 @@ static void media_new(int sy, const synth_t *p, int32_t *x, int t)   /* (sy: the
         }
     } else if (t == FM_RADIO) {
         int sh = (k1 - 64) * 13 / 64, lo = clampi(37 + k0 * 25 / 127 + sh, 0, 127), hi;
-        int32_t fade, lvl, sa, chp, c, mk = 280 + k0 * 4;   /* (1.1x, to 3.1x as BAND narrows) */
+        int32_t fade, lvl, /*sa,*/ chp, c, mk = 280 + k0 * 4;   /* (1.1x, to 3.1x as BAND narrows) */
         if (--fx[sy].rcnt <= 0) {                       /* the drift: somewhere new each 0.1 - 0.85 s, most often near */
             uint32_t q = xs32(&fx[sy].mrng);
             fx[sy].rcnt = 300 + (int32_t)(q >> 21);
@@ -713,7 +713,7 @@ static void media_new(int sy, const synth_t *p, int32_t *x, int t)   /* (sy: the
         fx[sy].rdr += (fx[sy].rdt - fx[sy].rdr) >> 9;  /* glided, ~0.9 Hz */
         fade = (fx[sy].rdr * k3) >> 7;
         lvl = 32768 - ((fade * 5) >> 3);                /* down to ~-8.5 dB as it drifts (to -12: 5 dB under at full) */
-        sa = k2 * (64 + (fade >> 8));                   /* the static, up as the station goes */
+        //sa = k2 * (64 + (fade >> 8));                   /* the static, up as the station goes */
         hi = clampi(101 - k0 * 22 / 127 + sh - (fade * 10 >> 15), 0, 127);
         chp = T_OP[lo]; c = T_OP[hi];
         for (i = 0; i < DMK_SUB; i++) {
@@ -736,7 +736,7 @@ static void media_new(int sy, const synth_t *p, int32_t *x, int t)   /* (sy: the
         int32_t mul = 256 + (127 - k2) * 2, af = (k0 * 9 * mul) >> 8, aw = (k0 * 46 * mul) >> 8;
         int32_t c = T_OP[clampi(84 + k2 * 14 / 127 + (k1 - 64) * 13 / 64, 0, 127)], chp = T_OP[50];
         int32_t hiss = 64 + (127 - k2), gmax = 256 + k3 * 14, a0 = fx[sy].agc_g, a1, as, pk2 = 0, fl, d = fx[sy].md, ds;
-        uint32_t fr = 680000u + (uint32_t)k2 * 3800u, mi;   /* the capstan: 7 .. 12 Hz */
+        uint32_t fr = 680000u + (uint32_t)k2 * 3800u; //, mi;   /* the capstan: 7 .. 12 Hz */
         /* the level control: from what it heard (in fast, out over ~0.2 s), the gain toward 6000, at most SQUASH's
          * (8x), glided; a block's step across it */
         a1 = fx[sy].agc * gmax > (5400 << 8) ? (5400 << 8) / (fx[sy].agc + 1) : gmax;   /* (3800: 4 dB under at full) */
@@ -748,7 +748,7 @@ static void media_new(int sy, const synth_t *p, int32_t *x, int t)   /* (sy: the
         fl = sinp(fx[sy].fph);
         fx[sy].md = 150 * 256 + ((fl * af + sinp(fx[sy].wow) * aw) >> 15);
         ds = (fx[sy].md - d) / DMK_SUB;
-        mi = 97000000u + (uint32_t)k2 * 200000u + (uint32_t)(fl * 40);   /* the motor's whine, ~1 kHz, warbling */
+        //mi = 97000000u + (uint32_t)k2 * 200000u + (uint32_t)(fl * 40);   /* the motor's whine, ~1 kHz, warbling */
         for (i = 0; i < DMK_SUB; i++) {
             int32_t pos, f, y, n, g = g0 + gs * i, a;
             uint32_t j, r = xs32(&fx[sy].mrng);

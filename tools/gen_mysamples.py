@@ -20,9 +20,20 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "firmware" / "gen" / "dmk_samples.h"
-DOC = ROOT / "mysamples" / "PROCESSING.md"
+DOC = ROOT / "assets" / "samples" / "PROCESSING.md"
 SRC = ROOT / "mysamples"
 KIT_SRC = SRC / "kit"
+
+# Exceptions de traitement par nom de fichier exact (ex. "piano long.wav").
+# Options supportées :
+#   - "noloop": désactive la boucle (one-shot / key)
+#   - "nocrop": conserve la durée d'origine (pas de limite SUS_CUT / ONE_MAX)
+#   - "kind":   force optionnellement le type ("pad", "key", "pluck", "bass")
+EXCEPTIONS: dict[str, dict[str, object]] = {
+    "piano long.wav": {"noloop": True, "nocrop": True},
+    "piano long 2.wav": {"noloop": True, "nocrop": True},
+
+}
 
 # Input fallback/reference constants; actual WAV metadata is read per file.
 DEFAULT_SR_IN = 48000
@@ -332,10 +343,30 @@ def cut_and_loop(
     kind: str,
     end_level: float,
     force_loop: bool = False,
+    noloop: bool = False,
+    nocrop: bool = False,
 ):
     """Cut the sample, pick a block-aligned loop (28 samples/block), and bake crossfade."""
     block_sz = 28
     y = y.copy()
+
+    if noloop:
+        if nocrop:
+            n = max(block_sz, (len(y) // block_sz) * block_sz)
+            y = y[:n].copy()
+        else:
+            env = rms_env(y, sr)
+            pk = float(env.max())
+            below = np.where(env < pk * 10.0 ** (-50.0 / 20.0))[0]
+            below = below[below > np.argmax(env)]
+            n = min(len(y), int(ONE_MAX * sr), int(below[0]) if len(below) else len(y))
+            n = max(block_sz, (n // block_sz) * block_sz)
+            y = y[:n]
+        fo = min(int(0.05 * sr), max(1, n // 4))
+        if fo > 0 and n > fo:
+            y[-fo:] *= np.linspace(1.0, 0.0, fo)
+        return y, None, None
+
     if (not force_loop) and kind in ("pluck", "key") and end_level < 0.15:
         env = rms_env(y, sr)
         pk = float(env.max())
@@ -348,7 +379,7 @@ def cut_and_loop(
         y[-fo:] *= np.linspace(1.0, 0.0, fo)
         return y, None, None
 
-    target_len = min(len(y), int(SUS_CUT * sr))
+    target_len = len(y) if nocrop else min(len(y), int(SUS_CUT * sr))
     n = max(block_sz * 2, (target_len // block_sz) * block_sz)
     lend = n // block_sz
     xf = min(int(CROSSFADE_SEC * sr), max(1, n // 8))
@@ -432,7 +463,12 @@ def write_wav(path: Path, x: np.ndarray, sr: int) -> None:
 
 
 def encode_entry(num: int, path: Path, used_names: set[str], is_kit: bool = False) -> dict:
-    force_loop = (not is_kit) and path.stem.endswith("L")
+    exc = EXCEPTIONS.get(path.name, {})
+    noloop = bool(exc.get("noloop", False))
+    nocrop = bool(exc.get("nocrop", False))
+    kind_override = exc.get("kind")
+
+    force_loop = (not is_kit) and (not noloop) and path.stem.endswith("L")
     x, sr_in = load(path)
     name = sanitize_sample_name(path.stem, used_names)
 
@@ -458,7 +494,19 @@ def encode_entry(num: int, path: Path, used_names: set[str], is_kit: bool = Fals
     else:
         root, cents = note_of(x, sr_in)
         kind, _att, endl = kind_of(y, sr, root)
-        y, l0, l1 = cut_and_loop(y, sr, kind, endl, force_loop=force_loop)
+        if noloop:
+            kind = "key"
+        if isinstance(kind_override, str) and kind_override in KINDS:
+            kind = kind_override
+        y, l0, l1 = cut_and_loop(
+            y,
+            sr,
+            kind,
+            endl,
+            force_loop=force_loop,
+            noloop=noloop,
+            nocrop=nocrop,
+        )
 
     y = y / (np.abs(y).max() + 1e-12) * 0.891
     fi = max(1, int(0.002 * sr))
@@ -471,7 +519,7 @@ def encode_entry(num: int, path: Path, used_names: set[str], is_kit: bool = Fals
         np.sum(x16.astype(float) ** 2) / (np.sum((x16 - dec).astype(float) ** 2) + 1e-9)
     )
     blocks = len(data) // 16
-    loop = (not is_kit) and (l0 is not None)
+    loop = (not is_kit) and (not noloop) and (l0 is not None)
     ls = states[l0] if loop else (0, 0)
     seg = np.array_split(np.abs(dec), 48)
     env = [min(255, int(round(255 * float(g.max()) / 32767))) for g in seg]
