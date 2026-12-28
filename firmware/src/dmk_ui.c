@@ -165,7 +165,7 @@ static const choice_t CHOICE[] = {
     {PG_CHORD, 2, 0, 2, KEYMODES}, {PG_CHORD, 2, 1, 8, KTYPES}, {PG_CHORD, 2, 4, 20, PROGS},
     {PG_GLOBAL, 3, 0, 2, MIDI_INS}, {PG_GLOBAL, 3, 1, 4, MIDI_OUTS}, {PG_GLOBAL, 3, 2, 2, CLOCKS},
 };
-
+static uint32_t k_last_ms[4]; //JSM knobs acceleration
 static struct {
     uint8_t page, row[PG_COUNT], synth, boot_done, boot_kept;
     int8_t octave;
@@ -3169,7 +3169,18 @@ DMK_SMALL static void ui_button(int b, int down)
         ui.touch_k = -1;
     }
 }
+DMK_SMALL static int k_accel_step(int k, int d)
+{
+    uint32_t dt = ui.now - k_last_ms[k];
+    int mult = 1, sign = d > 0 ? 1 : -1, mag = d < 0 ? -d : d;
 
+    k_last_ms[k] = ui.now;
+    if (k_last_ms[k] == dt) return d; /* premier cran (optionnel, évite un saut au démarrage) */
+    if (dt < 35u) mult = 4;
+    else if (dt < 75u) mult = 2;
+
+    return sign * mag * mult;
+}
 DMK_SMALL static void ui_encoder(int e, int d)
 {
     int r = ui.row[ui.page], k;
@@ -3377,9 +3388,16 @@ DMK_SMALL static void ui_encoder(int e, int d)
     }
     {
         const choice_t *c = choice_of(ui.page, r, k);
-        int n = *v + d;
-        if (c && c->n > 1) *v = choice_val(wrap(choice_index(c, *v) + (d > 0 ? 1 : -1), c->n), c->n);   /* round */
-        else *v = (uint8_t)(n < 0 ? 0 : n > 127 ? 127 : n);
+        int step = d;
+        if (c && c->n > 1) {
+            *v = choice_val(wrap(choice_index(c, *v) + (d > 0 ? 1 : -1), c->n), c->n);   /* round */
+        } else {
+            if (k >= 0 && k < 4) step = k_accel_step(k, d);
+            {
+                int n = *v + step;
+                *v = (uint8_t)(n < 0 ? 0 : n > 127 ? 127 : n);
+            }
+        }
     }
     sp_sync();
 }
