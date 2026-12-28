@@ -16,7 +16,7 @@
 | 12 | music box so | pluck | 84 | +8 | 8000 | 2.45 s | one-shot | 33.4 dB | 11200 B |
 | 13 | old short | pad | 60 | +0 | 8000 | 1.36 s | 0.64 s | 43.0 dB | 6224 B |
 | 14 | piano dust w | key | 60 | -3 | 8000 | 1.18 s | 0.57 s | 52.2 dB | 5392 B |
-| 15 | piano long | key | 66 | -2 | 11025 | 7.96 s | one-shot | 43.5 dB | 50176 B |
+| 15 | piano long | key | 66 | -2 | 8000 | 7.95 s | one-shot | 39.0 dB | 36336 B |
 | 16 | piano noise | pad | 60 | +3 | 22050 | 2.44 s | 0.66 s | 53.4 dB | 30768 B |
 | 17 | piano rhodes | pad | 60 | +4 | 8000 | 3.00 s | 1.18 s | 39.8 dB | 13712 B |
 | 18 | piano tape | key | 60 | -9 | 8000 | 3.00 s | 0.51 s | 45.1 dB | 13712 B |
