@@ -384,7 +384,7 @@ static int metro_period_steps(void)
         for (i = 0; i < DMK_SYNTHS; i++) if (sq[i].steps > steps) steps = sq[i].steps;
     }
     if (!steps) return 0;
-    if ((steps % 3u) == 0u) return 3;
+    if ((steps % 3u) == 0u) return 2; // every 2 for ternary
     if ((steps % 4u) == 0u) return 4;
     return 0;
 }
