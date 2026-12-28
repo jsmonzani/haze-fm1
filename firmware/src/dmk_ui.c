@@ -724,8 +724,9 @@ DMK_SMALL static void val_text(char *o, int page, int row, int k)   /* (words, n
         str_cat(o, MODEFIELD[choice_index(c, v) % 6]);
         return;
     }
-    if (page == PG_SOUND && row == 3 && k < 2) { str_cat(fmt_int(o, v * 100 / 127), "%"); return; }   /* the loop's
-                                                           region: a share of the recording */
+    // loop start end as real numbers
+    if (page == PG_SOUND && row == 3 && k < 2) { str_cat(fmt_int(o, v ), ""); return; }  
+    //if (page == PG_SOUND && row == 3 && k < 2) { str_cat(fmt_int(o, v * 100 / 127), "%"); return; }   // the loop's region: a share of the recording 
     if (page == PG_SOUND && row == 0 && k == 0) {       /* the sound's number; its card under it has the name */
         if (v < 9) *o++ = '0';
         fmt_int(o, v + 1);
@@ -784,6 +785,13 @@ DMK_SMALL static void val_text(char *o, int page, int row, int k)   /* (words, n
     }
     if (page == PG_SOUND && row == 0 && k == 3) {       /* the tune, in semitones */
         int t = tune_of(v, 24);
+        if (t > 0) *o++ = '+';
+        fmt_int(o, t);
+        return;
+    }
+    // JSM filter enveloppe
+    if (page == PG_FILTER && row == 0 && k == 2) {       /* env: -64..+63, neutral alt 64 */
+        int t = v - 64;
         if (t > 0) *o++ = '+';
         fmt_int(o, t);
         return;
