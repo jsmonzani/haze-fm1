@@ -24,11 +24,45 @@ typedef struct {
                                                            late as it began; 0 sounding */
     uint16_t mut, chance;                               /* Vary (the owner's): a note's chance to move in the scale, to
                                                            play at all (Q15; 32768 always) */
-    uint8_t mrange, keep;                               /*   how far it moves (scale steps); kept in the roll */
+    uint8_t mrange, keep;                               /*   how far it moves (scale steps); 1: kept, >=2: multi-head */
     uint32_t rng;
 } seq_t;
 
+/* Multi-head presets for keep >= 2: 3 heads with speed divisor, octave/semitone shift, and direction (+1/-1) */
+typedef struct {
+    int8_t div;                                         /* 0: inactive, 1..N: step divisor */
+    int8_t semi;                                        /* semitone offset (e.g. 0, -12, +12) */
+    int8_t dir;                                         /* +1 forward, -1 reverse */
+} seq_head_cfg_t;
+
+typedef struct {
+    seq_head_cfg_t h[3];
+} seq_mut_preset_t;
+
+static const seq_mut_preset_t SEQ_MUT_PRESETS[] = {
+    /* keep = 2: normal fwd, 1/2 -1oct fwd, 1/4 +1oct fwd */
+    { {{1, 0, 1}, {2, -12, 1}, {4, 12, 1}} },
+    { {{1, 0, 1}, {2, -12, 1}, {4, 12, -1}} },
+    { {{1, 0, 1}, {3, -12, -1}, {4, 7, 1}} },
+    { {{1, 0, 1}, {3, -12, -1}, {4, 12, -1}} },
+    { {{1, 0, -1}, {3, -12, -1}, {4, 7, -1}} },
+    { {{1, 0, -1}, {3, -12, -1}, {4, 5, -1}} },
+    { {{1, 0, -1}, {6, 5, 1}, {4, 7, -1}} },
+    { {{1, 0, 1}, {2, -5, 1}, {8, 12, -1}} },
+    { {{2, 0, 1}, {3, -12, 1}, {4, 12, 1}} },
+    { {{2, 0, 1}, {3, -12, 1}, {4, 7, 1}} },
+
+};
+#define SEQ_MUT_PRESET_COUNT ((int)(sizeof SEQ_MUT_PRESETS / sizeof SEQ_MUT_PRESETS[0]))
+
+typedef struct {
+    uint8_t last_keep;
+    uint32_t tick[3];
+    uint8_t init;
+} seq_heads_state_t;
+
 static seq_t sq[DMK_SYNTHS];
+static seq_heads_state_t seq_heads[DMK_SYNTHS];
 static uint8_t seq_on, seq_rec;
 static int seq_bpm = 72;
 static uint8_t seq_stop_req;                            /* the song ended inside a step: stopped after it */
@@ -85,6 +119,28 @@ static void chord_quiet(void);
 static void chord_start(void);
 static volatile int8_t pat_copy_src = -1;               /* -1: neutral (no pattern copied yet) */
 
+static void seq_heads_reset(int s)
+{
+    seq_heads[s].tick[0] = 0;
+    seq_heads[s].tick[1] = 0;
+    seq_heads[s].tick[2] = 0;
+    seq_heads[s].last_keep = sq[s].keep;
+    seq_heads[s].init = 1;
+}
+
+static void seq_keep_sync(int s)
+{
+    seq_heads_state_t *hs = &seq_heads[s];
+    uint8_t cur = sq[s].keep;
+
+    if (!hs->init) {
+        hs->last_keep = cur;
+        hs->init = 1;
+        return;
+    }
+    /* Debug keep=2: ne pas couper les notes ni remettre tick[0..2] a 0 lors d'un changement de keep */
+    hs->last_keep = cur;
+}
 
 static int syn_pat(int s) { return scn[scn_cur].pat[s]; }   /* the pattern synth s plays */
 static void spat_keep(int s)                            /* synth s's roll into its pattern */
@@ -99,6 +155,7 @@ static uint8_t spat_gen[DMK_SYNTHS];                    /* a synth's patterns sw
 static void spat_load(int s, int p)                     /* pattern p into synth s's roll (what was open not kept) */
 {
     const pseq_t *q = &spat[s][p & (SYN_PATS - 1)];
+    uint8_t prev_keep = sq[s].keep;
     int i;
     seq_quiet(s);
     seq_quiet_from(s);                                  /* and the harmonies of its notes on the others */
@@ -106,6 +163,9 @@ static void spat_load(int s, int p)                     /* pattern p into synth 
     sq[s].steps = q->used && q->steps ? q->steps : sq[s].steps ? sq[s].steps : 16;   /* a new one: the length it had */
     for (i = 0; i < sq[s].count; i++) sq[s].n[i] = q->n[i];
     sq[s].pos = 0;
+    if (!seq_heads[s].init || seq_heads[s].last_keep != prev_keep || !seq_on) {
+        seq_heads_reset(s);
+    }
     spat_gen[s]++;
 }
 
@@ -411,6 +471,50 @@ static void metro_take_triggers(int *click, int *accent)
     metro_trig_accent = 0;
 }
 
+static void seq_trigger_note(int s, const snote_t *n, int note_override, int len_override)
+{
+    int k, len = len_override, note = note_override;
+    if (len < 1) len = 1;
+    note = clampi(follow_note(s, note), 0, 127);
+    roll_on(s, note, len, n->vel, 0, n->off);
+    for (k = 0; k < DMK_SYNTHS; k++)
+        if (k != s && harm_of(k) == s && !(pat_mute >> k & 1u))
+            roll_on(k, harm_note(k, note), len, n->vel, s + 1, n->off);
+}
+
+static void seq_step_heads(int s)
+{
+    seq_t *q = &sq[s];
+    seq_heads_state_t *hs = &seq_heads[s];
+    int preset_idx = (int)(q->keep - 2u) % SEQ_MUT_PRESET_COUNT;
+    const seq_mut_preset_t *preset = &SEQ_MUT_PRESETS[preset_idx];
+    uint16_t steps = q->steps ? q->steps : 16;
+    int h, i;
+
+    for (h = 0; h < 3; h++) {
+        const seq_head_cfg_t *cfg = &preset->h[h];
+        uint32_t t = hs->tick[h]++;
+        int div = cfg->div > 0 ? cfg->div : 1;
+        int pos, len;
+
+        if (cfg->div <= 0 || (t % (uint32_t)div) != 0u) continue;
+        pos = (int)((t / (uint32_t)div) % (uint32_t)steps);
+        if (cfg->dir < 0) pos = (int)steps - 1 - pos;
+
+        for (i = 0; i < q->count; i++) {
+            const snote_t *n = &q->n[i];
+            int note;
+            if ((int)n->step != pos) continue;
+            len = n->len;
+            if (cfg->dir > 0 && pos + len > (int)steps) len = (int)steps - pos;
+            if (len < 1) len = 1;
+            note = clampi((int)n->note + (int)cfg->semi, 24, 108);
+            //if (!arp_on(s)) seq_trigger_note(s, n, note, len);
+            if (!arp_on(s) && (q->keep == 1u || !vary_rests(s))) seq_trigger_note(s, n, note, len); // take chance into account
+        }
+    }
+}
+
 static void seq_step(void)                              /* every synth one step on */
 {
     int s, i, k;
@@ -421,22 +525,34 @@ static void seq_step(void)                              /* every synth one step 
         if (song_bar()) { seq_stop_req = 1; return; }
     }
     chord_step();                                       /* the harmony first: the notes follow the chord now */
-    for (s = 0; s < DMK_SYNTHS; s++)                    /* every synth's notes counted down first: a harmony started
+    for (s = 0; s < DMK_SYNTHS; s++) {
+        seq_keep_sync(s);
+        for (i = 0; i < SEQ_LIVE; i++) {                /* every synth's notes counted down first: a harmony started
                                                            this step on a later synth is not counted the same step */
-        for (i = 0; i < SEQ_LIVE; i++) {
             seq_t *q = &sq[s];
             if (!q->left[i] || q->wait[i] < 0) continue;   /* (its end on its way) */
             if (q->left[i] > 1) q->left[i]--;
             else if (!q->wait[i] && q->loff[i]) q->wait[i] = -roll_late(q->loff[i]);   /* late in, late out */
             else roll_off(s, i);
         }
+    }
     for (s = 0; s < DMK_SYNTHS; s++) {
         seq_t *q = &sq[s];
+        uint16_t steps = q->steps ? q->steps : 16;
+        if (plays_chords(s) || harm_of(s) >= 0 || (pat_mute >> s & 1u)) {
+            q->pos = (uint8_t)((q->pos + 1) % steps);
+            continue;
+        }
+        if (q->keep >= 2u) {
+            seq_step_heads(s);
+            q->pos = (uint8_t)((q->pos + 1) % steps);
+            continue;
+        }
         for (i = 0; i < q->count; i++) {
             snote_t *n = &q->n[i];
             int len = n->len, note = n->note;
-            if (n->step != q->pos || plays_chords(s) || harm_of(s) >= 0 || pat_mute >> s & 1u) continue;   /* a follower leaves its roll */
-            if (n->step + len > q->steps) len = q->steps - n->step;   /* cut at the pattern's end */
+            if (n->step != q->pos) continue;
+            if (n->step + len > steps) len = steps - n->step;   /* cut at the pattern's end */
             if (!arp_on(s)) {                           /* Vary (its arp's notes instead, when on) */
                 int m;
                 if (vary_rests(s)) continue;
@@ -451,7 +567,7 @@ static void seq_step(void)                              /* every synth one step 
             for (k = 0; k < DMK_SYNTHS; k++)            /* the synths in harmony with this one: its note, moved */
                 if (k != s && harm_of(k) == s && !(pat_mute >> k & 1u)) roll_on(k, harm_note(k, note), len, n->vel, s + 1, n->off);
         }
-        q->pos = (uint8_t)((q->pos + 1) % q->steps);
+        q->pos = (uint8_t)((q->pos + 1) % steps);
     }
     metro_on_step(seq_ticks);
     seq_ticks++;
@@ -464,23 +580,22 @@ static void seq_play(int on)
 {
     int s;
     if (on == seq_on) return;
-    seq_stop_req = 0;                                   /* (one left by an outside clock would stop the next run) */
-    if (!on && song_rec) { rec_close(); song_rec = 0; song_mode = (uint8_t)(song_n > 0); }   /* a take ended: the song */
+    seq_stop_req = 0;
+    if (!on && song_rec) { rec_close(); song_rec = 0; song_mode = (uint8_t)(song_n > 0); }
     if (!on) { mix_g = 32768; mix_dg = 0; mix_next = 0; }
-    if (midi_out & 2u) mq_put(on ? 0xFA : 0xFC, 0, 0);   /* MIDI out: start, stop; the first clock with the first step,
-                                                           its downbeat (it came a 24th late) */
+    if (midi_out & 2u) mq_put(on ? 0xFA : 0xFC, 0, 0);
     if (on && midi_out & 2u) mq_put(0xF8, 0, 0);
     clk_acc = 0;
     seq_on = (uint8_t)on;
-    for (s = 0; s < DMK_SYNTHS; s++) { seq_quiet(s); sq[s].pos = 0; }
+    for (s = 0; s < DMK_SYNTHS; s++) { seq_quiet(s); seq_quiet_from(s); sq[s].pos = 0; seq_heads_reset(s); }
     chord_quiet();
     chord_start();
     arp_restart();
-    if (!on) chord_rest();                              /* stopped: no chord shown as sounding */
-    if (!on) arp_stopped();                             /* HOLD: what the roll and the chords fed it goes with them */
+    if (!on) chord_rest();
+    if (!on) arp_stopped();
     seq_acc = 0;
     seq_ticks = 0;
-    if (on) seq_step();                                 /* the first step sounds at once */
+    if (on) seq_step();
 }
 
 static uint32_t seq_now(void);
@@ -712,7 +827,7 @@ static void seq_init(void)
     ext_seen = 0;                                       /* no outside clock heard yet */
     unsigned i;
     for (i = 0; i < DMK_SYNTHS; i++) { arp[i].n = arp[i].held = arp[i].non = 0; arp[i].gated = 1; arp[i].rng = 0x9E3779B9u * (i + 7u); }
-    for (i = 0; i < DMK_SYNTHS; i++) { sq[i].count = 0; sq[i].pos = 0; sq[i].rng = 0x2545F491u * (i + 1u); }   /* (Vary's dice) */
+    for (i = 0; i < DMK_SYNTHS; i++) { sq[i].count = 0; sq[i].pos = 0; sq[i].rng = 0x2545F491u * (i + 1u); seq_heads_reset(i); }   /* (Vary's dice) */
     sq[0].steps = 128; sq[1].steps = 128; sq[2].steps = 128; // JSM long sequences by default
     /*for (i = 0; i < sizeof PAD / sizeof PAD[0]; i++) seq_add(0, PAD[i][0], PAD[i][1], PAD[i][2], 100);
     for (i = 0; i < sizeof PIANO / sizeof PIANO[0]; i++) seq_add(1, PIANO[i][0], PIANO[i][1], PIANO[i][2], 100);

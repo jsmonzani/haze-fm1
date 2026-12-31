@@ -139,9 +139,7 @@ static const char *const RVK4[FX_REVERBS] = {"Mod", "Diffuse", "Mod", "Drip", "M
  * the owner's: the huge reverbs, one for all) */
 static const char *const DELAYS[DT_N] = {"Off", "Delay", "Ping-pong", "Tape echo", "Grains"};
 static const char *const SPACES[SP_N] = {"Off", "Hall", "Space", "Haze", "Bloom", "Lofi", "Shimmer", "Reverse", "Freeze"};
-static const char *const KEEPS[] = {"Off", "On"};      /* the roll's Vary, EVOLVE (it was Keep: the owner found the name
-                                                           confusing): what Mutate moves only heard, or written into the
-                                                           roll, so it changes as it plays */
+static const char *const KEEPS[] = {"Off", "Mutate", "F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10"}; // JSM Fugues
 static const char *const RANGES[] = {"1", "2", "3", "4", "5", "6", "7"};   /* its reach, scale steps (a click a step) */
 static const char *const SPREADS[] = {"0", "1", "2", "3"};   /* the chord's spread, octaves */
 /* the ARP's (dmk_seq.c AR_, ARP24): its ways, its rates, its octaves, HOLD */
@@ -156,7 +154,7 @@ static const choice_t CHOICE[] = {
     {PG_SOUND, 0, 2, 3, LOOPS}, {PG_FILTER, 0, 4, 8, FILTERS}, {PG_ROLL, 0, 4, 3, ZOOMS},
     {PG_FX, 0, 4, FX_REVERBS, REVERBS}, {PG_FX, 1, 4, DT_N, DELAYS}, {PG_FX, 1, 2, DIV_N, DIVS}, {PG_FX, 2, 4, FX_MOTIONS, MOTIONS},
     {PG_GLOBAL, 3, 3, DMK_THEMES, THEME_NAME}, {PG_GLOBAL, 0, 4, FX_COLOURS, COLOURS}, {PG_GLOBAL, 1, 4, SP_N, SPACES},
-    {PG_GLOBAL, 2, 4, FX_MEDIAS, MEDIAS}, {PG_ROLL, 1, 3, 2, KEEPS}, {PG_ROLL, 1, 1, 7, RANGES}, {PG_CHORD, 0, 2, 4, SPREADS},
+    {PG_GLOBAL, 2, 4, FX_MEDIAS, MEDIAS}, {PG_ROLL, 1, 3, 2 + 10, KEEPS}, {PG_ROLL, 1, 1, 7, RANGES}, {PG_CHORD, 0, 2, 4, SPREADS},
     {PG_ROLL, 2, 0, AR_N, ARPS}, {PG_ROLL, 2, 1, 9, ARPDIVS}, {PG_ROLL, 2, 2, 4, ARPOCTS}, {PG_ROLL, 2, 4, 2, HOLDS}, {PG_LFO, 0, 2, 5, LFOS}, {PG_LFO, 0, 4, 5, TARGETS},
     {PG_LFO, 1, 0, 8, SYNCS}, {PG_LFO, 1, 1, 2, RESTARTS}, {PG_LFO, 1, 4, 5, TARGETS}, {PG_SOUND, 1, 1, 8, LTUNES}, {PG_SOUND, 1, 2, 2, LOOPS},
     {PG_SOUND, 2, 3, 3, GRITS},
@@ -401,7 +399,7 @@ DMK_SMALL static void sp_sync(void)                /* (on a control turned: for 
         sq[s].mut = (uint16_t)(VS(s, PG_ROLL, 1, 0) * 258);   /* the roll's Vary: a note's chance to move, how far, to play */
         sq[s].mrange = (uint8_t)(1 + choice_index(choice_of(PG_ROLL, 1, 1), VS(s, PG_ROLL, 1, 1)));   /* (a choice: a click a step) */
         sq[s].chance = (uint16_t)(VS(s, PG_ROLL, 1, 2) >= 127 ? 32768 : VS(s, PG_ROLL, 1, 2) * 258);
-        sq[s].keep = (uint8_t)(VS(s, PG_ROLL, 1, 3) >= 64);
+        sq[s].keep = (uint8_t)choice_index(choice_of(PG_ROLL, 1, 3), VS(s, PG_ROLL, 1, 3));
         {                                               /* the ARP: off, its notes let go; HOLD off, the held ones too */
             int am = choice_index(choice_of(PG_ROLL, 2, 0), VS(s, PG_ROLL, 2, 0)), ah = VS(s, PG_ROLL, 2, 4) >= 64;
             if (!am && arp[s].mode) arp_clear(s);

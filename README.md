@@ -4,6 +4,8 @@ Changes:
 - Metronome when recording
 - New longer samples and script gen_mysamples.py to generate your own bank
 - USB output at full volume
+- Fugue mode in sequencer and global notes probability (chance except in mutate mode)
+- Noise available as a 2nd source (Tune parameter)
 
 Use at your own risk. It's known that Demake crashes on some units.
 
