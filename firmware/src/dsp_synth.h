@@ -18,7 +18,10 @@ enum { SP_OFF, SP_HALL, SP_SPACE, SP_HAZE, SP_BLOOM, SP_LOFI, SP_SHIMMER, SP_REV
 
 
 enum { LSRC_SAMPLE = 0, LSRC_NOISE = 1, LSRC_SQUARE = 2 };
-
+// square vibrato
+#define SQ_LFO_INC   876484u/2u   /* 9hZ / 2 = 4.5hZ (9ULL << 32) / 44100 @ 44.1 kHz */
+#define SQ_LFO_DEPTH_Q15 420      /* 420 = ~±1.2% (~±20 cents); baisse à 160 pour ~±8 cents */
+#define SQ_GAIN_Q15 12000         /* 16384 ~-6 dB (32768 = 0 dB, 8192 = -12 dB) */
 typedef struct {
     uint8_t smp, loops, ftype, tape;
     int16_t tune, cut, fenv;       /* semitones; the cutoff's index 0..255 (255: open); the envelope's reach in indexes */
@@ -89,15 +92,16 @@ typedef struct {
     int16_t buf[28];
 } strm_t;
 typedef struct {
-    strm_t m, l;                   /* the sound's recording; its layer's (l.on: blended in) */
+    strm_t m, l;                       /* the sound's recording; its layer's (l.on: blended in) */
     uint32_t age, rng;
-    uint32_t sq_ph, sq_inc, sq_inc0; /* square oscillator phase (Q32), active & base increment */
+    uint32_t sq_ph, sq_inc, sq_inc0;   /* square oscillator phase (Q32), active & base increment */
+    uint32_t sq_lfo_ph;                /* 9 Hz pitch LFO phase for square layer */
     int32_t env, lp, bp, lp2, bp2, lastv;   /* lastv: its last sample out, for a steal's fade */
-    int32_t ltp, lhp, lhpe, gl, vg;      /* lhp/lhpe: low-cut ~200 Hz du bruit de layer */
-    int16_t drift, dgoal, det;     /* MOTION's drift, its goal, the note's own detune (cents Q4) */
-    int16_t kcut;                  /* the cutoff's offset for this note: velocity and the key's tracking, indexes */
-    uint8_t lay, lmode;            /* lay: layer is active; lmode: LSRC_SAMPLE / LSRC_NOISE / LSRC_SQUARE */
-    uint16_t blocks;               /* blocks since the note began: vibrato's fade-in */
+    int32_t ltp, lhp, lhpe, gl, vg;         /* lhp/lhpe: low-cut ~200 Hz du bruit de layer */
+    int16_t drift, dgoal, det;         /* MOTION's drift, its goal, the note's own detune (cents Q4) */
+    int16_t kcut;                      /* the cutoff's offset for this note: velocity and the key's tracking, indexes */
+    uint8_t lay, lmode;                /* lay: layer is active; lmode: LSRC_SAMPLE / LSRC_NOISE / LSRC_SQUARE */
+    uint16_t blocks;                   /* blocks since the note began: vibrato's fade-in */
     uint8_t stage, note, sy, on, src, vel;   /* stage: 0 silent, 1 attack, 2 decay and sustain, 3 release */
 } voice_t;
 static voice_t vc[DMK_VOICES];
@@ -156,6 +160,29 @@ static uint32_t square_inc_from_note(int note, int tune, int fine)
     return mulu16(inc, T_CENT[50 + c]);
 }
 
+static inline int32_t sq_lfo_tri_q15(uint32_t ph)
+{
+    uint32_t u = ph >> 16; /* 0..65535 */
+    if (u < 16384u) return (int32_t)(u * 2);
+    if (u < 49152u) return 32768 - (int32_t)((u - 16384u) * 2);
+    return -32768 + (int32_t)((u - 49152u) * 2);
+}
+
+static inline uint32_t square_inc_mod(uint32_t inc, uint32_t *lfo_ph)
+{
+    int32_t lfo = sq_lfo_tri_q15(*lfo_ph);
+    int32_t mod_q15 = mul16(lfo, SQ_LFO_DEPTH_Q15);
+    uint32_t out;
+    *lfo_ph += SQ_LFO_INC;
+    if (mod_q15 >= 0) {
+        out = inc + (uint32_t)(((uint64_t)inc * (uint32_t)mod_q15) >> 15);
+    } else {
+        uint32_t sub = (uint32_t)(((uint64_t)inc * (uint32_t)(-mod_q15)) >> 15);
+        out = (inc > sub) ? (inc - sub) : 1u;
+    }
+    return out;
+}
+
 static inline int32_t polyblep_corr_q15(uint32_t t_q16, uint32_t dt_q16)
 {
     uint32_t u;
@@ -192,7 +219,8 @@ static inline int32_t polyblep_square_next(uint32_t *ph, uint32_t inc)
     }
 
     *ph = p + inc;
-    return clampi(s, -32767, 32767);
+    s = clampi(s, -32767, 32767);
+    return mul16(s, SQ_GAIN_Q15);
 }
 
 /* a block of 28 samples from its 16 bytes, the predictor's state carried on */
@@ -374,6 +402,7 @@ static void note_on_vel(int sy, int n, int src, int vel)
     o->lay = (uint8_t)(p->lblend != 0);
     o->lhp = o->lhpe = 0;
     o->sq_ph = 0;
+    o->sq_lfo_ph = o->rng;
     o->sq_inc = o->sq_inc0 = (o->lmode == LSRC_SQUARE) ? square_inc_from_note(n, p->tune, p->fine) : 0;
     if (o->lay && o->lmode == LSRC_SAMPLE) {
         strm_start(&o->l, &DMK_SAMPLES[p->lsmp < DMK_SAMPLES_N ? p->lsmp : 0],
