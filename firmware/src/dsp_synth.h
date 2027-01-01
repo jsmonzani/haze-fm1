@@ -168,6 +168,22 @@ static inline int32_t sq_lfo_tri_q15(uint32_t ph)
     return -32768 + (int32_t)((u - 49152u) * 2);
 }
 
+#if defined(__GNUC__) || defined(__clang__)
+#define P5_NOINLINE __attribute__((noinline))
+#else
+#define P5_NOINLINE
+#endif
+
+static P5_NOINLINE uint32_t mul_u32_q15_noinline(uint32_t a, uint32_t b)
+{
+    return (uint32_t)(((uint64_t)a * (uint64_t)b) >> 15);
+}
+
+static P5_NOINLINE uint32_t div_u32_shl15_noinline(uint32_t num, uint32_t den)
+{
+    return (uint32_t)((((uint64_t)num) << 15) / (uint64_t)den);
+}
+
 static inline uint32_t square_inc_mod(uint32_t inc, uint32_t *lfo_ph)
 {
     int32_t lfo = sq_lfo_tri_q15(*lfo_ph);
@@ -175,15 +191,15 @@ static inline uint32_t square_inc_mod(uint32_t inc, uint32_t *lfo_ph)
     uint32_t out;
     *lfo_ph += SQ_LFO_INC;
     if (mod_q15 >= 0) {
-        out = inc + (uint32_t)(((uint64_t)inc * (uint32_t)mod_q15) >> 15);
+        out = inc + mul_u32_q15_noinline(inc, (uint32_t)mod_q15);
     } else {
-        uint32_t sub = (uint32_t)(((uint64_t)inc * (uint32_t)(-mod_q15)) >> 15);
+        uint32_t sub = mul_u32_q15_noinline(inc, (uint32_t)(-mod_q15));
         out = (inc > sub) ? (inc - sub) : 1u;
     }
     return out;
 }
 
-static inline int32_t polyblep_corr_q15(uint32_t t_q16, uint32_t dt_q16)
+static P5_NOINLINE int32_t polyblep_corr_q15(uint32_t t_q16, uint32_t dt_q16)
 {
     uint32_t u;
     int32_t x;
@@ -191,21 +207,20 @@ static inline int32_t polyblep_corr_q15(uint32_t t_q16, uint32_t dt_q16)
     if (dt_q16 == 0u || dt_q16 >= 32768u) return 0;
 
     if (t_q16 < dt_q16) {
-        x = (int32_t)(((uint64_t)t_q16 << 15) / dt_q16);
+        x = (int32_t)div_u32_shl15_noinline(t_q16, dt_q16);
         if (x > 32767) x = 32767;
         return (x << 1) - mul16(x, x) - 32768;
     }
 
     u = 65536u - t_q16;
     if (u < dt_q16) {
-        x = (int32_t)(((uint64_t)u << 15) / dt_q16);
+        x = (int32_t)div_u32_shl15_noinline(u, dt_q16);
         if (x > 32767) x = 32767;
         return 32768 - ((x << 1) - mul16(x, x));
     }
 
     return 0;
 }
-
 static inline int32_t polyblep_square_next(uint32_t *ph, uint32_t inc)
 {
     uint32_t p = *ph;
