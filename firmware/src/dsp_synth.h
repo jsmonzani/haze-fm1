@@ -90,12 +90,13 @@ typedef struct {
     int16_t q1, q2;              /* the decoder's state there (a set loop's: taken as it first passes) */
     uint8_t bi, loop, on;        /* loop: 0 none, 1 the recording's, 2 set */
     int16_t buf[28];
+    uint32_t vibrato;                /* JSM  9 Hz pitch LFO phase for square layer */
 } strm_t;
 typedef struct {
     strm_t m, l;                       /* the sound's recording; its layer's (l.on: blended in) */
     uint32_t age, rng;
-    uint32_t sq_ph, sq_inc, sq_inc0;   /* square oscillator phase (Q32), active & base increment */
-    uint32_t sq_lfo_ph;                /* 9 Hz pitch LFO phase for square layer */
+    //uint32_t sq_ph, sq_inc, sq_inc0;   /* square oscillator phase (Q32), active & base increment */
+    //uint32_t vibrato;                /* 9 Hz pitch LFO phase for square layer */
     int32_t env, lp, bp, lp2, bp2, lastv;   /* lastv: its last sample out, for a steal's fade */
     int32_t ltp, lhp, lhpe, gl, vg;         /* lhp/lhpe: low-cut ~200 Hz du bruit de layer */
     int16_t drift, dgoal, det;         /* MOTION's drift, its goal, the note's own detune (cents Q4) */
@@ -159,7 +160,14 @@ static uint32_t square_inc_from_note(int note, int tune, int fine)
     }
     return mulu16(inc, T_CENT[50 + c]);
 }
-
+void square_start(strm_t *o, int note, int tune, int fine) {
+    o->ph = 0;
+    o->vibrato = 0; //o->rng;
+    o->inc = o->inc0 = square_inc_from_note(note, tune, fine);
+    /*o->sq_ph = 0;
+    o->vibrato = o->rng;
+    o->sq_inc = o->sq_inc0 = (o->lmode == LSRC_SQUARE) ? square_inc_from_note(n, p->tune, p->fine) : 0;*/
+}
 static inline int32_t sq_lfo_tri_q15(uint32_t ph)
 {
     uint32_t u = ph >> 16; /* 0..65535 */
@@ -221,11 +229,11 @@ static P5_NOINLINE int32_t polyblep_corr_q15(uint32_t t_q16, uint32_t dt_q16)
 
     return 0;
 }
-static inline int32_t square_next(voice_t *o)
+static inline int32_t square_next(strm_t *o)
 {
-    // &o->sq_ph, square_inc_mod(o->sq_inc << p->grit, &o->sq_lfo_ph)
-    uint32_t inc = square_inc_mod(o->sq_inc, &o->sq_lfo_ph);
-    uint32_t p = o->sq_ph;
+    // &o->sq_ph, square_inc_mod(o->sq_inc << p->grit, &o->vibrato)
+    uint32_t inc = square_inc_mod(o->inc, &o->vibrato);
+    uint32_t p = o->ph;
     uint32_t dt_q16 = inc >> 16;
     int32_t s = (p < 0x80000000u) ? 32767 : -32767;
 
@@ -235,7 +243,7 @@ static inline int32_t square_next(voice_t *o)
         s -= polyblep_corr_q15(p2 >> 16, dt_q16);
     }
 
-    o->sq_ph = p + inc;
+    o->ph = p + inc;
     s = clampi(s, -32767, 32767);
     return mul16(s, SQ_GAIN_Q15);
 }
@@ -418,12 +426,13 @@ static void note_on_vel(int sy, int n, int src, int vel)
     o->lmode = synth_layer_mode(p);
     o->lay = (uint8_t)(p->lblend != 0);
     o->lhp = o->lhpe = 0;
-    o->sq_ph = 0;
-    o->sq_lfo_ph = o->rng;
-    o->sq_inc = o->sq_inc0 = (o->lmode == LSRC_SQUARE) ? square_inc_from_note(n, p->tune, p->fine) : 0;
-    if (o->lay && o->lmode == LSRC_SAMPLE) {
-        strm_start(&o->l, &DMK_SAMPLES[p->lsmp < DMK_SAMPLES_N ? p->lsmp : 0],
+    if (o->lay) {
+        if (o->lmode == LSRC_SAMPLE) {
+            strm_start(&o->l, &DMK_SAMPLES[p->lsmp < DMK_SAMPLES_N ? p->lsmp : 0],
                 n, p->tune + p->ltune, p->fine, p->lloops, 0, 0, 0);
+        } else if (o->lmode == LSRC_SQUARE) {
+            square_start(&o->l, n, p->tune, p->fine);
+        }
     }
     o->ltp = 0;
     o->rng = o->rng * 1664525u + 1013904223u + (uint32_t)n;

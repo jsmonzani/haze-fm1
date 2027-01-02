@@ -473,7 +473,7 @@ static void voices_run(int half)
             c += lfo_pit[o->sy][b];                     /* the LFO's pitch, when it is its target */
             if (o->blocks < 65535u) o->blocks++;
             o->m.inc = c ? inc_by(o->m.inc0, c) : o->m.inc0;
-            o->sq_inc = (o->lmode == LSRC_SQUARE) ? (c ? inc_by(o->sq_inc0, c) : o->sq_inc0) : 0;
+            // o->sq_inc = (o->lmode == LSRC_SQUARE) ? (c ? inc_by(o->sq_inc0, c) : o->sq_inc0) : 0;
             if (o->l.on) o->l.inc = c ? inc_by(o->l.inc0, c) : o->l.inc0;
             inc = o->m.inc << p->grit;
             if (o->l.on) linc = o->l.inc << p->grit;
@@ -523,8 +523,7 @@ static void voices_run(int half)
                         int32_t c_hp = c_raw < 32767u ? (int32_t)c_raw : 32767;
                         xl = raw - rv_lp(&o->lhp, &o->lhpe, raw, c_hp);
                     } else if (o->lmode == LSRC_SQUARE) {
-                        // xl = polyblep_square_next(&o->sq_ph, square_inc_mod(o->sq_inc << p->grit, &o->sq_lfo_ph));
-                        xl = square_next(o);
+                        xl = square_next(&o->l);
                     } else if (o->l.on) {
                         o->l.ph += linc;
                         while (o->l.ph >= 65536u) { o->l.ph -= 65536u; o->l.a = o->l.b; o->l.b = smp_next(&o->l); }
