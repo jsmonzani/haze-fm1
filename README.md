@@ -9,6 +9,11 @@ Changes:
 
 Use at your own risk. It's known that Demake crashes on some units.
 
+## Quick build instructions
+```
+sh web/build.sh && python3 -m http.server 8790 --bind 127.0.0.1 --directory web
+python3 tools/fm1/build.py --release 2.0
+```
 # Demake synth
 
 An ambient lofi machine for the M-VAVE FM-1, built on its own recordings: 64 sounds made with pedals and kept as

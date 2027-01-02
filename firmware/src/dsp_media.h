@@ -1,3 +1,76 @@
+/* MEDIA: TAPE (wow drifting in rate, flutter, head loss, saturation), CASSETTE (a faster warble, the top closing as
+ * it gets loud, dropouts), VHS (band-limited, a slow deep wobble with a wandering time base, and now and then the
+ * tracking slipping: in over 150 ms and out over 400, the pitch bending down and back, the sound dimming and ducking
+ * under a soft hiss; nothing sudden) */
+static void media_block(int sy, const synth_t *p, int32_t *x, int t)   /* (sy: the state's slot; p: its settings) */
+{
+    int i, k0 = p->mk[0], k1 = p->mk[1], k2 = p->mk[2], k3 = p->mk[3];
+    int32_t tone = T_OP[64 + k1 / 2];
+    fx[sy].wd += ((int32_t)(xs32(&fx[sy].mrng) >> 22) - 512 - fx[sy].wd) >> 6;   /* the wow's rate wanders */
+    if (t == FM_CASS && !fx[sy].drop && (xs32(&fx[sy].mrng) >> 20) < (uint32_t)k3 / 10u)  /* a dropout begins */
+        { fx[sy].drop = 450 + (int32_t)(fx[sy].mrng % 5000u); fx[sy].drop_g = 16000 + (int32_t)(fx[sy].mrng % 12000u); }
+    if (t == FM_VHS && !fx[sy].track && !fx[sy].tenv && (xs32(&fx[sy].mrng) >> 16) < (uint32_t)(k3 * k3) >> 11)
+        fx[sy].track = 13000 + (int32_t)(fx[sy].mrng % 60000u);   /* the tracking slips (~3 s apart at full): 0.3-1.7 s */
+    for (i = 0; i < DMK_SUB; i++) {
+        int32_t m, d, pos, f, y, a, c;
+        uint32_t j, rate = t == FM_TAPE ? p->twow : t == FM_CASS ? p->twow + (uint32_t)k2 * 1200u : p->twow / 2u + (uint32_t)k2 * 1000u;
+        METER(dmeter.sat_line += x[i] > 32767 || x[i] < -32768);
+        tp_buf[sy][fx[sy].tw & (TP_LEN - 1)] = (int16_t)sat16(x[i]);
+        fx[sy].wow += rate + (uint32_t)(fx[sy].wd * 30);
+        fx[sy].flut += p->tflut;
+        m = (sinp(fx[sy].wow) * 48 + sinp(fx[sy].flut)) >> 6;
+        if (t == FM_VHS) {                              /* the jitter: the time base wandering, not a new place each sample */
+            fx[sy].jit += ((int32_t)(xs32(&fx[sy].mrng) >> 20) - 2048 - fx[sy].jit) >> 6;
+            m += fx[sy].jit / 8;
+        }
+        d = (t == FM_CASS ? 300 : 400) * 256 + mulc(m, t == FM_TAPE ? p->tdepth : 100 + k0 * (t == FM_VHS ? 300 : 220), 15);   /* (m under
+                                                           25100: the depth to 101600) */
+        /* tracking: the pitch dips, glided (a jump in the line's read would click) */
+        if (fx[sy].track || fx[sy].tenv) {              /* tracking: its envelope, in over 150 ms, out over 400 */
+            if (fx[sy].track) { fx[sy].track--; fx[sy].tenv += fx[sy].tenv < 32763 ? 5 : 32768 - fx[sy].tenv; }
+            else fx[sy].tenv -= fx[sy].tenv > 2 ? 2 : fx[sy].tenv;
+            d += (fx[sy].tenv * (k3 + 30)) >> 8;        /* read later by up to 80 samples: the pitch bends, gently */
+        }
+        pos = (int32_t)((fx[sy].tw << 8) - (uint32_t)d);   /* (unsigned: it wraps, no overflow, ~6 minutes on) */
+        j = (uint32_t)(pos >> 8); f = pos & 255;
+        y = (tp_buf[sy][j & (TP_LEN - 1)] * (256 - f) + tp_buf[sy][(j + 1) & (TP_LEN - 1)] * f) >> 8;
+        fx[sy].tw++;
+        if (t == FM_TAPE) {
+            fx[sy].hl = op_step(fx[sy].hl, y, p->thl);
+            y = curve(T_LIM, (fx[sy].hl * p->tdrive) >> 8);   /* clean until AMOUNT drives it */
+            y = (y * p->tcomp) >> 15;                   /* its gain taken back: AMOUNT bends, not louder (it was 5 dB) */
+        } else if (t == FM_CASS) {
+            a = y < 0 ? -y : y;
+            fx[sy].fol += (a - fx[sy].fol) >> 8;
+            c = tone - (fx[sy].fol >> 3);               /* loud: the top closes */
+            if (fx[sy].drop) fx[sy].drop--;             /* a dropout: in and out over 3 ms, as the tape lifts */
+            fx[sy].dd += ((fx[sy].drop ? 32768 : 0) - fx[sy].dd) >> 7;
+            c -= (3000 * fx[sy].dd) >> 15;
+            y = (y * (32768 - (((32768 - fx[sy].drop_g) * fx[sy].dd) >> 15))) >> 15;
+            if (c < 1500) c = 1500;
+            fx[sy].lp1 = op_step(fx[sy].lp1, y, c);
+            fx[sy].lp2 = op_step(fx[sy].lp2, fx[sy].lp1, c);
+            y = curve(T_LIM, fx[sy].lp2 * 5 / 4);
+        } else {
+            fx[sy].hp = op_sh(fx[sy].hp, y * 256, 9);    /* ~80 Hz out */
+            y -= fx[sy].hp >> 8;
+            c = fx[sy].tenv ? tone - ((tone * (fx[sy].tenv >> 1)) >> 15) : tone;   /* tracking dims the top */
+            fx[sy].lp1 = op_step(fx[sy].lp1, y, c);
+            fx[sy].lp2 = op_step(fx[sy].lp2, fx[sy].lp1, c);
+            y = fx[sy].lp2;
+            if (fx[sy].tenv) {                          /* and ducks it a little under a soft hiss that rides the sound */
+                a = y < 0 ? -y : y;
+                if (a > fx[sy].fol) fx[sy].fol += (a - fx[sy].fol) >> 4; else fx[sy].fol -= (fx[sy].fol >> 13) + (fx[sy].fol > 0);
+                c = fx[sy].fol > 2048 ? 32768 : fx[sy].fol * 16;
+                fx[sy].nb += ((((int32_t)xs32(&fx[sy].mrng) >> 19) * k3 >> 7) - fx[sy].nb) >> 3;
+                //JSM y = ((y * (32768 - fx[sy].tenv / 4)) >> 15) + ((((fx[sy].nb * c) >> 15) * (fx[sy].tenv >> 1)) >> 15);
+                y = (y * (32768 - fx[sy].tenv / 4)) >> 15;
+            }
+            y = curve(T_LIM, y);
+        }
+        x[i] = y;
+    }
+}
 /* MEDIA's later three: VINYL (a record at 33 1/3: the platter's slow wow, a little warp, the top rolled off; its
  * surface's crackle, most of it small, and a rumble under it), RADIO (AM through a small speaker: a 150 Hz - 5 kHz band
  * BAND narrows to 600 Hz - 1.2 kHz and TONE moves, its top four poles; static in the band; the station drifting off and back, the static

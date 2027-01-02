@@ -360,7 +360,8 @@ void fm1_alnk0_irq(void)                       /* via isr_alnk0 (hal/fm1_isr.S) 
         for (b = 0; b < HALF_FRAMES; b += 32u)
             uac_tap(uac_buf + 2u * b, 32u);     /* USB au niveau nominal, indépendant du Master */
         for (i = 0; i < HALF_WORDS; i++)
-            o[i] <<= 7;        fm1_audio_ack_half();
+            o[i] <<= 7;        
+        fm1_audio_ack_half();
         if (fm1_audio_free_half() != half)
             audio_lates++;
     }
