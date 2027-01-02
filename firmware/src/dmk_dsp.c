@@ -523,8 +523,8 @@ static void voices_run(int half)
                         int32_t c_hp = c_raw < 32767u ? (int32_t)c_raw : 32767;
                         xl = raw - rv_lp(&o->lhp, &o->lhpe, raw, c_hp);
                     } else if (o->lmode == LSRC_SQUARE) {
-                        xl = polyblep_square_next(&o->sq_ph, square_inc_mod(o->sq_inc << p->grit, &o->sq_lfo_ph));
-                        //xl = polyblep_square_next(&o->sq_ph, o->sq_inc << p->grit);
+                        // xl = polyblep_square_next(&o->sq_ph, square_inc_mod(o->sq_inc << p->grit, &o->sq_lfo_ph));
+                        xl = square_next(o);
                     } else if (o->l.on) {
                         o->l.ph += linc;
                         while (o->l.ph >= 65536u) { o->l.ph -= 65536u; o->l.a = o->l.b; o->l.b = smp_next(&o->l); }

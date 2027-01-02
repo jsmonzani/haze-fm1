@@ -221,9 +221,11 @@ static P5_NOINLINE int32_t polyblep_corr_q15(uint32_t t_q16, uint32_t dt_q16)
 
     return 0;
 }
-static inline int32_t polyblep_square_next(uint32_t *ph, uint32_t inc)
+static inline int32_t square_next(voice_t *o)
 {
-    uint32_t p = *ph;
+    // &o->sq_ph, square_inc_mod(o->sq_inc << p->grit, &o->sq_lfo_ph)
+    uint32_t inc = square_inc_mod(o->sq_inc, &o->sq_lfo_ph);
+    uint32_t p = o->sq_ph;
     uint32_t dt_q16 = inc >> 16;
     int32_t s = (p < 0x80000000u) ? 32767 : -32767;
 
@@ -233,7 +235,7 @@ static inline int32_t polyblep_square_next(uint32_t *ph, uint32_t inc)
         s -= polyblep_corr_q15(p2 >> 16, dt_q16);
     }
 
-    *ph = p + inc;
+    o->sq_ph = p + inc;
     s = clampi(s, -32767, 32767);
     return mul16(s, SQ_GAIN_Q15);
 }
